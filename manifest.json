@@ -4,8 +4,8 @@
   "description": "تطبيق إسلامي شامل لعرض المصحف الكريم والأذكار ومواقيت الصلاة دون إنترنت",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#0F172A",
-  "theme_color": "#EAB308",
+  "background_color": "#F3F4F6",
+  "theme_color": "#047857",
   "orientation": "any",
   "icons": [
     {
@@ -20,5 +20,18 @@
       "type": "image/png",
       "purpose": "any"
     }
+  ],
+  "id": "./",
+  "scope": "./",
+  "lang": "ar",
+  "dir": "rtl",
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
+  "categories": [
+    "books",
+    "education",
+    "lifestyle"
   ]
 }

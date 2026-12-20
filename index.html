@@ -6,7 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="description" content="تطبيق النور الشامل: قرآن، استماع، أذكار، مواقيت، قبلة">
     <title>تطبيق النور - الإصدار الذهبي</title>
-    <meta name="theme-color" content="#1a1a1a">
+    <meta name="theme-color" content="#047857">
 
     <link rel="manifest" href="manifest.json">
     <link rel="apple-touch-icon" href="icon.png">
@@ -17,15 +17,15 @@
         rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 
-    <!-- Google Analytics (gtag.js) -->
-    <script async src="https://www.googletagmanager.com/gtag/js?id=G-L8B0MLFPHF"></script>
     <script>
-        window.dataLayer = window.dataLayer || [];
-        function gtag(){dataLayer.push(arguments);}
-        gtag('js', new Date());
-        gtag('config', 'G-L8B0MLFPHF');
+        // Keep Chrome's install offer until the app UI is ready to show it.
+        window.__deferredInstallPrompt = null;
+        window.addEventListener('beforeinstallprompt', function (event) {
+            event.preventDefault();
+            window.__deferredInstallPrompt = event;
+        });
     </script>
-    <link rel="stylesheet" href="style.css?v=9">
+    <link rel="stylesheet" href="style.css?v=27">
 </head>
 
 <body>
@@ -51,28 +51,8 @@
                             style="font-family:'Cairo'; font-size:1.6rem; font-weight:800; color:var(--primary); letter-spacing:-0.5px;">
                             تطبيق النور</div>
                     </div>
-                    
-                    <!-- Quick Theme Toggle Button -->
-                    <button onclick="toggleQuickTheme()" style="
-                        background: rgba(212,175,55,0.1);
-                        border: 1px solid rgba(212,175,55,0.25);
-                        width: 40px;
-                        height: 40px;
-                        border-radius: 12px;
-                        color: var(--primary);
-                        cursor: pointer;
-                        display: flex;
-                        align-items: center;
-                        justify-content: center;
-                        font-size: 1.15rem;
-                        transition: all 0.3s ease;
-                        box-shadow: 0 4px 10px rgba(0,0,0,0.2);
-                        outline: none;
-                    " title="تغيير المظهر السريع" onmouseover="this.style.transform='scale(1.08)'" onmouseout="this.style.transform='scale(1)'">
-                        <i class="fas fa-palette"></i>
-                    </button>
                 </div>
-                <div style="text-align:left; background:rgba(255,255,255,0.05); padding:8px 12px; border-radius:12px;">
+                <div style="text-align:left; background:var(--bg-card); border:1px solid var(--card-border); padding:8px 12px; border-radius:12px;">
                     <div id="hijri-date-home"
                         style="font-family:'Amiri'; font-size:1.0rem; font-weight:bold; color:var(--text-main);">--
                     </div>
@@ -100,18 +80,18 @@
 
                 <div class="gamification-sub-container">
                     <div style="flex:1;">
-                        <div style="font-size:1.4rem; font-weight:bold; color:#FFD700; font-family:'Cairo';"
+                        <div style="font-size:1.4rem; font-weight:bold; color:#B45309; font-family:'Cairo';"
                             id="user-total-points">0</div>
                         <div style="font-size:0.75rem; color:var(--text-sec);">النقاط الكلية</div>
                     </div>
                     <div class="gamification-divider"
                         style="flex:1; padding:0 5px;">
-                        <div style="font-size:1.4rem; font-weight:bold; color:#4CAF50; font-family:'Cairo';"
+                        <div style="font-size:1.4rem; font-weight:bold; color:#15803D; font-family:'Cairo';"
                             id="user-quiz-score-ui">0</div>
                         <div style="font-size:0.75rem; color:var(--text-sec);">المسابقات</div>
                     </div>
                     <div style="flex:1;">
-                        <div style="font-size:1.4rem; font-weight:bold; color:#0EA5E9; font-family:'Cairo';"
+                        <div style="font-size:1.4rem; font-weight:bold; color:#0369A1; font-family:'Cairo';"
                             id="user-dhikr-score-ui">0</div>
                         <div style="font-size:0.75rem; color:var(--text-sec);">الأذكار</div>
                     </div>
@@ -142,7 +122,7 @@
 
                 <!-- Prayer strip -->
                 <div id="prayers-strip" class="prayer-strip-divider"
-                    style="display:flex; justify-content:space-between; margin-top:25px; padding-top:20px; opacity:0.9;">
+                    style="display:flex; justify-content:space-between; margin-top:25px; padding-top:20px;">
                     <!-- Populated by JS -->
                     <div class="prayer-mini"><span class="name">الفجر</span><span class="time">--:--</span></div>
                     <div class="prayer-mini"><span class="name">الشروق</span><span class="time">--:--</span></div>
@@ -176,6 +156,21 @@
                             style="font-size:0.75rem; color:var(--accent); display:inline-block; border-bottom:1px solid var(--accent);">
                             اضغط للتفاصيل</div>
                     </div>
+                </div>
+            </div>
+
+
+            <!-- Continue Reading -->
+            <div id="continue-reading-card" class="card" style="display:none; margin-bottom:20px; padding:16px; border-radius:16px; border:1px solid rgba(4,120,87,.25); background:linear-gradient(135deg,rgba(4,120,87,.10),rgba(212,175,55,.10));">
+                <div class="flex-between" style="align-items:center; gap:12px;">
+                    <div style="display:flex; align-items:center; gap:12px; min-width:0;">
+                        <div style="width:42px; height:42px; flex:0 0 42px; background:#047857; color:#fff; border-radius:12px; display:flex; align-items:center; justify-content:center;"><i class="fas fa-bookmark"></i></div>
+                        <div style="min-width:0;">
+                            <div style="font-weight:800; color:var(--text-main);">واصل القراءة</div>
+                            <div id="continue-reading-text" style="font-size:.85rem; color:var(--text-sec); margin-top:2px;">آخر موضع وصلت له</div>
+                        </div>
+                    </div>
+                    <button onclick="continueReading()" style="width:auto; padding:10px 16px; border-radius:12px; background:#047857; color:#fff; font-weight:800;">افتح</button>
                 </div>
             </div>
 
@@ -219,7 +214,7 @@
                 <div class="flex-between" style="margin-bottom:15px; align-items:center;">
                     <h3
                         style="margin:0; color:var(--text-main); font-size:1rem; display:flex; align-items:center; gap:8px;">
-                        <i class="fas fa-book-reader" style="color:#10B981;"></i> ورد ختم القرآن الكريم
+                        <i class="fas fa-book-reader" style="color:var(--primary);"></i> ورد ختم القرآن الكريم
                     </h3>
                     <span onclick="changeKhatmaCount(0)"
                         style="cursor:pointer; font-size:0.75rem; color:var(--text-sec); text-decoration:underline;">إعادة
@@ -227,22 +222,27 @@
                 </div>
 
                 <div
-                    style="background:rgba(0,0,0,0.3); border-radius:12px; padding:15px; margin-bottom:15px; text-align:center;">
+                    style="background:var(--bg-body); border:1px solid var(--card-border); border-radius:12px; padding:15px; margin-bottom:15px; text-align:center;">
                     <div style="color:var(--text-sec); font-size:0.9rem; margin-bottom:10px;">كم مرة تريد ختم القرآن؟
                     </div>
 
                     <div class="flex-center" style="gap:15px; margin-bottom:10px;">
                         <button onclick="changeKhatmaCount(-1)"
-                            style="width:40px; height:40px; border-radius:10px; background:rgba(255,255,255,0.1); color:var(--text-main); font-weight:bold; font-size:1.2rem; border:none; cursor:pointer;">-</button>
+                            style="width:40px; height:40px; border-radius:10px; background:var(--bg-card); border:1px solid var(--card-border); color:var(--text-main); font-weight:bold; font-size:1.2rem; border:none; cursor:pointer;">-</button>
                         <div id="khatma-count-display"
                             style="font-size:2rem; font-weight:bold; color:var(--primary); font-family:'Cairo'; width:60px;">
                             1</div>
                         <button onclick="changeKhatmaCount(1)"
-                            style="width:40px; height:40px; border-radius:10px; background:rgba(255,255,255,0.1); color:var(--text-main); font-weight:bold; font-size:1.2rem; border:none; cursor:pointer;">+</button>
+                            style="width:40px; height:40px; border-radius:10px; background:var(--bg-card); border:1px solid var(--card-border); color:var(--text-main); font-weight:bold; font-size:1.2rem; border:none; cursor:pointer;">+</button>
                     </div>
 
-                    <div id="khatma-level-text" style="font-size:0.9rem; color:#10B981; font-weight:bold;">مستوى سهل
+                    <div id="khatma-level-text" style="font-size:0.9rem; color:var(--primary); font-weight:bold;">مستوى سهل
                     </div>
+                    <div id="khatma-plan-summary" style="font-size:0.85rem; color:var(--text-sec); margin-top:8px; line-height:1.7;"></div>
+                    <div id="khatma-today-progress" style="font-size:0.85rem; font-weight:bold; color:var(--text-main); margin-top:10px;"></div>
+                    <div style="height:8px; background:rgba(0,0,0,0.08); border-radius:99px; overflow:hidden; margin:6px 0 10px;"><div id="khatma-today-bar" style="height:100%; width:0%; background:#047857; border-radius:99px; transition:width .3s;"></div></div>
+                    <div id="khatma-today-checks" style="display:flex; gap:6px;"></div>
+                    <div style="font-size:0.72rem; color:var(--text-sec); margin-top:6px;">علّم على الصلاة بعد ما تخلص وردها، وبيتصفر لوحده كل يوم.</div>
                 </div>
 
                 <!-- Prayer target + attention arrow -->
@@ -256,16 +256,16 @@
                         gap:2px; pointer-events:none; z-index:5;
                     ">
                         <span
-                            style="font-size:0.7rem; color:#d4af37; font-family:'Cairo'; font-weight:bold; white-space:nowrap; text-shadow:0 0 8px rgba(212,175,55,0.5);">اضغط
+                            style="font-size:0.7rem; color:var(--accent); font-family:'Cairo'; font-weight:bold; white-space:nowrap; text-shadow:0 0 8px rgba(212,175,55,0.5);">اضغط
                             هنا</span>
                         <i class="fas fa-chevron-down" style="
-                            color:#d4af37;
+                            color:var(--accent);
                             font-size:1.1rem;
                             animation: arrowBounce 0.9s ease-in-out infinite;
                             text-shadow:0 0 10px rgba(212,175,55,0.7);
                         "></i>
                         <i class="fas fa-chevron-down" style="
-                            color:rgba(212,175,55,0.4);
+                            color:var(--accent); opacity:0.55;
                             font-size:0.9rem;
                             margin-top:-8px;
                             animation: arrowBounce 0.9s ease-in-out infinite 0.15s;
@@ -285,9 +285,9 @@
                             pointer-events:none;"></div>
                         <div style="font-size:0.75rem; color:var(--text-sec);">بعد كل صلاة</div>
                         <div id="pages-per-prayer"
-                            style="font-size:1.5rem; font-weight:bold; color:#d4af37; font-family:'Cairo'; margin-top:2px;">
+                            style="font-size:1.5rem; font-weight:bold; color:var(--accent); font-family:'Cairo'; margin-top:2px;">
                             4</div>
-                        <div style="font-size:0.7rem; color:#10B981;">صفحات 📖</div>
+                        <div style="font-size:0.7rem; color:var(--primary);">صفحات 📖</div>
                     </div>
 
                     <div onclick="showKhatmaModal('daily')"
@@ -332,7 +332,7 @@
             </div>
             <div class="services-grid">
                 <div class="svc-card" onclick="navTo('juz')">
-                    <i class="fas fa-list-ol" style="color:#0EA5E9;"></i>
+                    <i class="fas fa-list-ol" style="color:#0369A1;"></i>
                     <div>
                         <div class="t">أجزاء المصحف</div>
                         <div class="s">تصفح بالأجزاء</div>
@@ -340,7 +340,7 @@
                 </div>
 
                 <div class="svc-card" onclick="navTo('stories')">
-                    <i class="fas fa-book" style="color:#F59E0B;"></i>
+                    <i class="fas fa-book" style="color:#D97706;"></i>
                     <div>
                         <div class="t">القصص</div>
                         <div class="s">أنبياء وصحابة</div>
@@ -348,21 +348,21 @@
                 </div>
 
                 <div class="svc-card" onclick="navTo('names')">
-                    <i class="fas fa-star" style="color:#EC4899;"></i>
+                    <i class="fas fa-star" style="color:#DB2777;"></i>
                     <div>
                         <div class="t">أسماء الله</div>
                         <div class="s">الحسنى ومعانيها</div>
                     </div>
                 </div>
                 <div class="svc-card" onclick="navTo('hadith')">
-                    <i class="fas fa-book-reader" style="color:#10B981;"></i>
+                    <i class="fas fa-book-reader" style="color:var(--primary);"></i>
                     <div>
                         <div class="t">الأحاديث</div>
                         <div class="s">الأربعون النووية</div>
                     </div>
                 </div>
                 <div class="svc-card" onclick="navTo('quiz')">
-                    <i class="fas fa-question-circle" style="color:#8B5CF6;"></i>
+                    <i class="fas fa-question-circle" style="color:#7C3AED;"></i>
                     <div>
                         <div class="t">المسابقات</div>
                         <div class="s">اختبر معلوماتك</div>
@@ -376,42 +376,35 @@
                     </div>
                 </div>
                 <div class="svc-card" onclick="navTo('ramadan_duas')">
-                    <i class="fas fa-hands-praying" style="color:#10B981;"></i>
+                    <i class="fas fa-hands-praying" style="color:var(--primary);"></i>
                     <div>
                         <div class="t">أدعية رمضان</div>
                         <div class="s">دعاء لكل يوم</div>
                     </div>
                 </div>
                 <div class="svc-card" onclick="navTo('radio')">
-                    <i class="fas fa-broadcast-tower" style="color:#ef4444;"></i>
+                    <i class="fas fa-broadcast-tower" style="color:#DC2626;"></i>
                     <div>
                         <div class="t">صوتيات وإذاعة</div>
                         <div class="s">بث قرآني مباشر</div>
                     </div>
                 </div>
                 <div class="svc-card" onclick="navTo('greeting')">
-                    <i class="fas fa-image" style="color:#A855F7;"></i>
+                    <i class="fas fa-image" style="color:#9333EA;"></i>
                     <div>
                         <div class="t">صانع البطاقات</div>
                         <div class="s">تهنئة باسمك</div>
                     </div>
                 </div>
                 <div class="svc-card" onclick="navTo('calendar')">
-                    <i class="fas fa-calendar-alt" style="color:#d4af37;"></i>
+                    <i class="fas fa-calendar-alt" style="color:var(--accent);"></i>
                     <div>
                         <div class="t">التقويم الهجري</div>
                         <div class="s">التاريخ والمناسبات</div>
                     </div>
                 </div>
-                <div class="svc-card" onclick="navTo('wallpapers')">
-                    <i class="fas fa-images" style="color:#06B6D4;"></i>
-                    <div>
-                        <div class="t">الخلفيات</div>
-                        <div class="s">خلفيات إسلامية</div>
-                    </div>
-                </div>
                 <div class="svc-card" onclick="showRuqyah()">
-                    <i class="fas fa-shield-heart" style="color:#10B981;"></i>
+                    <i class="fas fa-shield-heart" style="color:var(--primary);"></i>
                     <div>
                         <div class="t">الرقية الشرعية</div>
                         <div class="s">حصّن نفسك وأهلك</div>
@@ -425,7 +418,7 @@
             <div class="mushaf-select-wrap">
                 <select id="surah-select-read" onchange="loadSurahText(this.value)"></select>
                 <div id="juz-title-read"
-                    style="display:none; position:absolute; top:0; left:0; right:0; height:50px; border-radius:14px; background:rgba(12,18,28,0.95); border:1px solid rgba(212,175,55,0.35); color:#d4af37; font-family:'Cairo'; font-size:1rem; font-weight:bold; line-height:50px; text-align:center;">
+                    style="display:none; position:absolute; top:0; left:0; right:0; height:50px; border-radius:14px; background:rgba(12,18,28,0.95); border:1px solid rgba(212,175,55,0.35); color:#E7C873; font-family:'Cairo'; font-size:1rem; font-weight:bold; line-height:50px; text-align:center;">
                     الجزء الأول</div>
                 <i class="fas fa-chevron-down mushaf-select-arrow"></i>
             </div>
@@ -435,6 +428,7 @@
                 <button class="mushaf-toolbar-btn" onclick="changeFontSize(2)" title="تكبير">
                     <i class="fas fa-plus"></i>
                 </button>
+                <span id="quran-font-size-label" title="حجم خط المصحف" style="align-self:center; min-width:44px; text-align:center; font-family:'Cairo'; font-size:.8rem; font-weight:700; color:var(--text-sec);">100%</span>
                 <button class="mushaf-toolbar-btn" onclick="changeFontSize(-2)" title="تصغير">
                     <i class="fas fa-minus"></i>
                 </button>
@@ -454,10 +448,16 @@
 
             <!-- Search -->
             <div class="mushaf-search-wrap">
-                <input type="text" id="quran-search" placeholder="ابحث في القرآن الكريم..." onkeyup="searchQuran()">
-                <i class="fas fa-search mushaf-search-icon"></i>
-                <i class="fas fa-times" id="clear-quran-search" onclick="clearQuranSearch()"
-                    style="position:absolute; left:13px; top:50%; transform:translateY(-50%); color:rgba(212,175,55,0.5); cursor:pointer; display:none;"></i>
+                <button type="button" class="mushaf-voice-btn" id="quran-voice-search"
+                    onclick="startQuranVoiceSearch()" title="ابحث بصوتك" aria-label="ابحث بصوتك">
+                    <i class="fas fa-microphone"></i>
+                </button>
+                <input type="text" id="quran-search" placeholder="ابحث: سورة، آية، صفحة 604، الجزء 30، البقرة 255..." onkeyup="searchQuran()">
+                <button type="button" id="clear-quran-search" onclick="clearQuranSearch()" title="مسح البحث"
+                    aria-label="مسح البحث"
+                    style="position:absolute; left:6px; top:50%; transform:translateY(-50%); width:34px; height:34px; border:none; background:transparent; color:var(--text-sec); cursor:pointer; display:none;">
+                    <i class="fas fa-times"></i>
+                </button>
             </div>
 
             <!-- Search Results -->
@@ -478,7 +478,7 @@
 
                     <!-- Quran Content -->
                     <div id="quran-content" class="mushaf-text" style="min-height:60vh;">
-                        <div style="text-align:center; padding:60px 20px; color:rgba(212,175,55,0.4);">
+                        <div style="text-align:center; padding:60px 20px; color:var(--text-sec);">
                             <i class="fas fa-quran" style="font-size:4rem; display:block; margin-bottom:20px;"></i>
                             <p style="font-family:'Cairo'; font-size:1rem;">اختر سورة من القائمة للبدء في القراءة</p>
                         </div>
@@ -568,9 +568,9 @@
                 <!-- Controls -->
                 <div class="audio-controls"
                     style="display: flex; justify-content: center; align-items: center; gap: 20px; margin: 25px 0;">
-                    <button class="secondary" title="تكرار الآية" onclick="toggleAyahLoop()" id="btn-loop-ayah"
+                    <button type="button" class="secondary" title="تكرار السورة الحالية" aria-label="تكرار السورة الحالية" aria-pressed="false" onclick="toggleAyahLoop()" id="btn-loop-ayah"
                         style="width: 40px; height: 40px; border-radius: 50%; padding: 0; display: flex; align-items: center; justify-content: center; background: rgba(255, 255, 255, 0.05);">
-                        <i class="fas fa-sync-alt" style="font-size: 0.9rem;"></i>
+                        <i id="loop-icon" class="fas fa-sync-alt" style="font-size: 0.9rem;"></i>
                     </button>
 
                     <button class="control-btn" onclick="seekRelative(-10)"
@@ -602,7 +602,7 @@
 
                 <div id="loop-status-text"
                     style="text-align: center; font-size: 0.8rem; color: var(--accent); height: 20px; opacity: 0; transition: opacity 0.3s; margin-bottom: 15px;">
-                    تكرار الآية مفعل
+                    تكرار السورة مفعل
                 </div>
 
                 <!-- Settings / Selection -->
@@ -644,7 +644,7 @@
                 <h3 style="text-align:center; margin-bottom:15px; font-family:'Cairo'; color:var(--primary);">حصن المسلم
                 </h3>
                 <div class="search-container">
-                    <input type="text" id="azkar-search" class="search-input" placeholder="ابحث في الأذكار..."
+                    <input type="text" id="azkar-search" class="search-input" placeholder="ابحث في الأذكار: هم، شفاء، استغفار، أو كلمة من الذكر..."
                         onkeyup="initAzkar()">
                     <i class="fas fa-search search-icon"></i>
                 </div>
@@ -653,7 +653,7 @@
 
             <div id="azkar-list-view" class="hidden">
                 <div class="flex-between"
-                    style="margin-bottom:15px; background:var(--bg-card); padding:10px; border-radius:10px; border:1px solid rgba(255,255,255,0.05);">
+                    style="margin-bottom:15px; background:var(--bg-card); padding:10px; border-radius:10px; border:1px solid var(--card-border);">
                     <button class="secondary" style="width:auto; padding:8px 15px; margin:0;"
                         onclick="showAzkarCategories()"><i class="fas fa-arrow-right"></i></button>
                     <h3 id="azkar-category-title" style="color:var(--primary); margin:0; font-size:1.1rem;">--</h3>
@@ -723,44 +723,50 @@
 
         <!-- Stories Page -->
         <div id="p-stories" class="page">
-            <h3 style="text-align:center; margin-bottom:15px; font-family:'Cairo'; color:var(--primary);">📖 القصص
-                الإسلامية
-            </h3>
-
-            <!-- Categories View -->
-            <div id="stories-categories">
-                <div class="grid-2">
-                    <div class="card text-center" onclick="showStoriesCategory('prophets')"
-                        style="cursor:pointer; transition:0.3s;">
-                        <i class="fas fa-user-tie" style="font-size:2.5rem; color:#FFD700; margin-bottom:10px;"></i>
-                        <h3 style="font-size:1.1rem;">قصص الأنبياء</h3>
-                        <p style="font-size:0.85rem; color:var(--text-sec); margin-top:5px;">من آدم إلى محمد ﷺ</p>
-                    </div>
-
-                    <div class="card text-center" onclick="showStoriesCategory('companions')"
-                        style="cursor:pointer; transition:0.3s;">
-                        <i class="fas fa-users" style="font-size:2.5rem; color:#4CAF50; margin-bottom:10px;"></i>
-                        <h3 style="font-size:1.1rem;">قصص الصحابة</h3>
-                        <p style="font-size:0.85rem; color:var(--text-sec); margin-top:5px;">أبطال الإسلام</p>
-                    </div>
-
-                    <div class="card text-center" onclick="showStoriesCategory('moral')"
-                        style="cursor:pointer; transition:0.3s;">
-                        <i class="fas fa-heart" style="font-size:2.5rem; color:#E91E63; margin-bottom:10px;"></i>
-                        <h3 style="font-size:1.1rem;">قصص وعبر</h3>
-                        <p style="font-size:0.85rem; color:var(--text-sec); margin-top:5px;">دروس من التاريخ</p>
-                    </div>
-
-                    <div class="card text-center" onclick="showStoriesCategory('miracles')"
-                        style="cursor:pointer; transition:0.3s;">
-                        <i class="fas fa-star" style="font-size:2.5rem; color:#9C27B0; margin-bottom:10px;"></i>
-                        <h3 style="font-size:1.1rem;">المعجزات</h3>
-                        <p style="font-size:0.85rem; color:var(--text-sec); margin-top:5px;">آيات ومعجزات</p>
-                    </div>
+            <div class="stories-hero">
+                <div class="stories-hero-icon"><i class="fas fa-book-open"></i></div>
+                <h3>القصص الإسلامية</h3>
+                <p>قصص الأنبياء والصحابة والعبر والمعجزات، للقراءة والاستماع</p>
+                <div class="stories-search-wrap">
+                    <i class="fas fa-search"></i>
+                    <input type="search" id="stories-search" placeholder="ابحث في القصص… مثال: يوسف، الصبر، الكهف"
+                        oninput="searchStories(this.value)" aria-label="البحث في القصص">
+                    <button type="button" class="stories-search-clear" id="stories-search-clear" hidden
+                        onclick="clearStoriesSearch()" aria-label="مسح البحث"><i class="fas fa-times"></i></button>
                 </div>
             </div>
 
-            <!-- Stories List View -->
+            <!-- Categories View -->
+            <div id="stories-categories">
+                <div class="stories-categories-grid">
+                    <button type="button" class="story-category-card" style="--story-accent:#B45309;--story-soft:#FEF3C7" onclick="showStoriesCategory('prophets')">
+                        <span class="story-category-icon"><i class="fas fa-user-tie"></i></span>
+                        <span class="story-category-title">قصص الأنبياء</span>
+                        <span class="story-category-desc">من آدم إلى محمد ﷺ</span>
+                        <span class="story-count" data-story-count="prophets"></span>
+                    </button>
+                    <button type="button" class="story-category-card" style="--story-accent:#15803D;--story-soft:#DCFCE7" onclick="showStoriesCategory('companions')">
+                        <span class="story-category-icon"><i class="fas fa-users"></i></span>
+                        <span class="story-category-title">قصص الصحابة</span>
+                        <span class="story-category-desc">أبطال الإسلام ورضي الله عنهم</span>
+                        <span class="story-count" data-story-count="companions"></span>
+                    </button>
+                    <button type="button" class="story-category-card" style="--story-accent:#BE185D;--story-soft:#FCE7F3" onclick="showStoriesCategory('moral')">
+                        <span class="story-category-icon"><i class="fas fa-heart"></i></span>
+                        <span class="story-category-title">قصص وعبر</span>
+                        <span class="story-category-desc">دروس من القرآن والتاريخ</span>
+                        <span class="story-count" data-story-count="moral"></span>
+                    </button>
+                    <button type="button" class="story-category-card" style="--story-accent:#7E22CE;--story-soft:#F3E8FF" onclick="showStoriesCategory('miracles')">
+                        <span class="story-category-icon"><i class="fas fa-star"></i></span>
+                        <span class="story-category-title">المعجزات</span>
+                        <span class="story-category-desc">آيات ومعجزات الأنبياء</span>
+                        <span class="story-count" data-story-count="miracles"></span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Search results / Stories List View -->
             <div id="stories-list" class="hidden"></div>
         </div>
 
@@ -780,11 +786,27 @@
                     <div class="compass-top-mark"></div>
                 </div>
                 <div id="qibla-angle" style="font-weight:bold; color:var(--primary);"></div>
+                <div id="qibla-location-status" style="color:var(--text-sec); font-size:0.82rem; min-height:1.5em;"></div>
                 <div id="qibla-hint" style="color:var(--text-sec); min-height:1.6em;"></div>
                 <h2 id="heading-display">--°</h2>
-                <button onclick="initQibla()" id="btn-qibla-start">تشغيل البوصلة</button>
-                <button class="secondary" onclick="showNearestMosques()" style="margin-top:10px; width:100%;"><i
+                <button onclick="initQibla()" id="btn-qibla-start"><i class="far fa-compass"></i> تشغيل البوصلة</button>
+                <button class="secondary" id="btn-nearest-mosques" onclick="showNearestMosques()" style="margin-top:10px; width:100%;"><i
                         class="fas fa-map-marker-alt"></i> أقرب المساجد إليك</button>
+                <section id="nearest-mosques-panel" class="mosques-panel" hidden aria-live="polite">
+                    <div class="mosques-head">
+                        <h4><i class="fas fa-mosque"></i> أقرب المساجد إليك</h4>
+                        <span id="mosques-count" class="mosques-count"></span>
+                    </div>
+                    <div class="mosques-search-wrap">
+                        <i class="fas fa-search"></i>
+                        <input type="search" id="mosques-search" placeholder="ابحث باسم المسجد أو الحي..."
+                            oninput="filterNearestMosques(this.value)" autocomplete="off">
+                    </div>
+                    <p id="mosques-status" class="mosques-status"></p>
+                    <div id="mosques-list" class="mosques-list"></div>
+                    <a id="mosques-open-map" class="mosques-open-map" href="https://www.google.com/maps/search/mosques"
+                        target="_blank" rel="noopener"><i class="fas fa-map-marked-alt"></i> فتح كل المساجد على الخريطة</a>
+                </section>
             </div>
         </div>
 
@@ -822,17 +844,18 @@
                                 class="fas fa-calendar-day"></i>
                             إمساكية شهر رمضان المبارك</h3>
                         <div id="imsakiya-month-name" style="font-size:0.9rem; color:var(--accent);">...</div>
+                        <div id="imsakiya-meta" style="font-size:0.78rem; color:var(--text-sec); margin-top:4px; line-height:1.7;"></div>
                     </div>
                     <button class="secondary" style="width:auto; padding:5px 12px;" onclick="changeImsakiyaYear(1)"><i
                             class="fas fa-chevron-left"></i></button>
                 </div>
-                <div
-                    style="overflow-x:auto; max-height:70vh; border-radius:10px; border:1px solid rgba(255,255,255,0.1);">
+                <div class="imsakiya-hint">اسحب الجدول يمين وشمال عشان تشوف كل المواقيت</div>
+                <div class="imsakiya-scroll">
                     <table class="imsakiya-table" id="imsakiya-table">
                         <thead>
                             <tr>
-                                <th>اليوم</th>
-                                <th>التاريخ</th>
+                                <th>رمضان</th>
+                                <th>اليوم والتاريخ</th>
                                 <th>الإمساك</th>
                                 <th>الفجر</th>
                                 <th>الشروق</th>
@@ -845,10 +868,18 @@
                         <tbody id="imsakiya-body"></tbody>
                     </table>
                 </div>
-                <button onclick="downloadImsakiyaImage()"
-                    style="margin-top:15px; background:var(--accent); color:#000; font-weight:bold;">
-                    <i class="fas fa-camera"></i> حفظ الإمساكية كصورة
-                </button>
+                <div class="imsakiya-actions">
+                    <button type="button" onclick="downloadImsakiyaImage()">
+                        <i class="fas fa-camera"></i> تنزيل كصورة
+                    </button>
+                    <button type="button" class="secondary" onclick="downloadImsakiyaCsv()">
+                        <i class="fas fa-file-csv"></i> تنزيل Excel/CSV
+                    </button>
+                    <button type="button" class="secondary" onclick="printImsakiya()">
+                        <i class="fas fa-print"></i> طباعة / PDF
+                    </button>
+                </div>
+                <p class="imsakiya-note">الإمساك قبل الفجر بعشر دقائق احتياطاً، وبداية رمضان الرسمية بتثبت برؤية الهلال.</p>
             </div>
         </div>
 
@@ -861,6 +892,7 @@
             <div class="card" style="margin-top:20px;">
                 <h3 style="color:var(--primary); font-size:1.1rem; margin-bottom:15px; font-family:'Cairo';"><i class="fas fa-bullhorn"></i> المناسبات الإسلامية القادمة</h3>
                 <div id="upcoming-events"></div>
+                <p id="occasions-source" style="color:var(--text-sec); font-size:0.78rem; line-height:1.8; margin-top:6px;">التواريخ والمناسبات من Aladhan API بتقويم أم القرى، وبداية كل شهر هجري بتثبت رسمياً برؤية الهلال.</p>
             </div>
             <div style="height:100px;"></div>
         </div>
@@ -870,15 +902,15 @@
         <div id="p-quiz" class="page">
             <!-- Header / Status -->
             <div
-                style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px; background:rgba(255,255,255,0.05); padding:10px 15px; border-radius:12px;">
+                style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px; background:var(--bg-card); border:1px solid var(--card-border); padding:10px 15px; border-radius:12px;">
                 <div style="font-family:'Cairo'; font-weight:bold; color:var(--primary); font-size:1.2rem;">
-                    <i class="fas fa-trophy" style="color:#FFD700;"></i> <span id="quiz-score">0</span>
+                    <i class="fas fa-trophy" style="color:#B45309;"></i> <span id="quiz-score">0</span>
                 </div>
                 <div style="color:var(--text-sec); font-size:0.9rem;">
                     نقاط
                 </div>
                 <div style="display:flex; align-items:center; gap:5px;">
-                    <span id="quiz-streak" style="font-weight:bold; color:#fcb045; visibility:hidden;">x1 🔥</span>
+                    <span id="quiz-streak" style="font-weight:bold; color:#B45309; visibility:hidden;">x1 🔥</span>
                 </div>
             </div>
 
@@ -903,12 +935,13 @@
                         <label style="color:var(--text-main); font-size:0.9rem; margin-bottom:10px; display:block;">اختر
                             عدد الأسئلة للمسابقة:</label>
                         <select id="quiz-count-select"
-                            style="width:100%; max-width:200px; padding:10px; border-radius:10px; background:rgba(255,255,255,0.1); color:var(--text-main); border:1px solid var(--primary); font-family:'Cairo'; text-align:center;">
+                            style="width:100%; max-width:200px; padding:10px; border-radius:10px; background:var(--bg-card); color:var(--text-main); border:1px solid var(--primary); font-family:'Cairo'; text-align:center;">
                             <option style="color:#000;" value="5">5 أسئلة</option>
                             <option style="color:#000;" value="10" selected>10 أسئلة</option>
                             <option style="color:#000;" value="20">20 سؤال</option>
                             <option style="color:#000;" value="50">50 سؤال</option>
-                            <option style="color:#000;" value="1000">كل الأسئلة</option>
+                            <option style="color:#000;" value="75">75 سؤال</option>
+                            <option style="color:#000;" value="1000">كل الأسئلة (85)</option>
                         </select>
                     </div>
 
@@ -922,12 +955,11 @@
                 <div id="quiz-content" style="display:none; position:relative; z-index:2;">
                     <div style="margin-bottom:10px; display:flex; justify-content:space-between; align-items:center;">
                         <span class="badge" id="quiz-progress-text"
-                            style="background:rgba(255,255,255,0.1); color:var(--text-sec); font-size:0.85rem; padding:5px 10px;">سؤال
+                            style="background:var(--bg-body); color:var(--text-sec); font-size:0.85rem; padding:5px 10px;">سؤال
                             ١ من ١٠</span>
-                        <button class="secondary" onclick="nextQuizQuestion(true)"
-                            style="width:auto; padding:5px 10px; font-size:0.75rem;"><i class="fas fa-forward"></i>
-                            تخطي</button>
                     </div>
+                    <div class="quiz-progress-track"><div id="quiz-progress-bar"></div></div>
+                    <div id="quiz-nav-dots" class="quiz-nav-dots" aria-label="التنقل بين الأسئلة"></div>
 
                     <h3 id="quiz-question"
                         style="text-align:center; line-height:1.6; font-size:1.3rem; margin:20px 0 30px 0; font-weight:bold; min-height:60px; display:flex; align-items:center; justify-content:center;">
@@ -941,6 +973,12 @@
                     <div id="quiz-feedback"
                         style="text-align:center; margin-top:20px; min-height:24px; font-weight:bold;">
                     </div>
+                    <button type="button" id="quiz-skip-btn" class="quiz-skip-btn" onclick="skipQuizQuestion()"><i class="fas fa-forward"></i> تخطي السؤال</button>
+                    <div class="quiz-nav-row">
+                        <button type="button" id="quiz-prev-btn" class="quiz-nav-btn" onclick="quizNav(-1)"><i class="fas fa-chevron-right"></i> السابق</button>
+                        <button type="button" id="quiz-finish-btn" class="quiz-nav-btn quiz-finish-btn" onclick="finishQuiz()"><i class="fas fa-trophy"></i> إنهاء</button>
+                        <button type="button" id="quiz-next-btn" class="quiz-nav-btn" onclick="quizNav(1)">التالي <i class="fas fa-chevron-left"></i></button>
+                    </div>
                 </div>
 
                 <!-- Quiz Results -->
@@ -950,7 +988,7 @@
                     <h3 style="color:var(--primary); font-family:'Cairo'; margin-bottom:20px; font-size:1.5rem;">انتهت
                         المسابقة!</h3>
 
-                    <div style="background:rgba(0,0,0,0.3); border-radius:15px; padding:15px; margin-bottom:20px;">
+                    <div style="background:var(--bg-body); border:1px solid var(--card-border); border-radius:15px; padding:15px; margin-bottom:20px;">
                         <h4 style="color:var(--text-main); font-size:1.2rem; margin-bottom:15px;">النتيجة النهائية:
                             <span id="quiz-final-score" style="color:var(--primary);">0</span> نقطة
                         </h4>
@@ -958,21 +996,21 @@
                         <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; text-align:center;">
                             <div
                                 style="background:rgba(76, 175, 80, 0.2); padding:10px; border-radius:10px; border:1px solid #4CAF50;">
-                                <div style="font-size:1.2rem; color:#4CAF50; font-weight:bold;" id="quiz-res-correct">0
+                                <div style="font-size:1.2rem; color:#15803D; font-weight:bold;" id="quiz-res-correct">0
                                 </div>
                                 <div style="font-size:0.8rem; color:var(--text-sec);">إجابة صحيحة</div>
                             </div>
                             <div
                                 style="background:rgba(244, 67, 54, 0.2); padding:10px; border-radius:10px; border:1px solid #f44336;">
-                                <div style="font-size:1.2rem; color:#f44336; font-weight:bold;" id="quiz-res-wrong">0
+                                <div style="font-size:1.2rem; color:#DC2626; font-weight:bold;" id="quiz-res-wrong">0
                                 </div>
                                 <div style="font-size:0.8rem; color:var(--text-sec);">إجابة خاطئة</div>
                             </div>
                             <div
-                                style="background:rgba(255, 255, 255, 0.1); padding:10px; border-radius:10px; border:1px solid rgba(255,255,255,0.2); grid-column: span 2;">
-                                <div style="font-size:1.2rem; color:#ccc; font-weight:bold;" id="quiz-res-skipped">0
+                                style="background:var(--bg-card); padding:10px; border-radius:10px; border:1px solid var(--card-border); grid-column: span 2;">
+                                <div style="font-size:1.2rem; color:var(--text-sec); font-weight:bold;" id="quiz-res-skipped">0
                                 </div>
-                                <div style="font-size:0.8rem; color:var(--text-sec);">تم تخطيه</div>
+                                <div style="font-size:0.8rem; color:var(--text-sec);">تخطي / بدون إجابة</div>
                             </div>
                         </div>
                     </div>
@@ -1070,7 +1108,7 @@
             </div>
 
             <div id="greeting-result-container" class="card"
-                style="display:none; text-align:center; background:rgba(0,0,0,0.5);">
+                style="display:none; text-align:center; background:var(--bg-body);">
                 <canvas id="greeting-canvas"
                     style="max-width:100%; height:auto; border-radius:10px; box-shadow:0 0 15px rgba(212,175,55,0.3); margin-bottom:15px;"></canvas>
                 <div class="flex-between">
@@ -1084,31 +1122,34 @@
             <div style="height:100px;"></div>
         </div>
 
-        <div id="p-wallpapers" class="page">
-            <h3 style="text-align:center; margin-bottom:15px; font-family:'Cairo'; color:var(--primary);">الخلفيات
-                الإسلامية</h3>
-            <div id="wallpapers-grid" class="wallpaper-grid"></div>
-        </div>
-
         <div id="p-settings" class="page">
-            <h2 style="text-align:center; margin-bottom:20px; color:var(--primary); font-family:'Cairo'">الإعدادات</h2>
+            <div class="settings-hero">
+                <div class="settings-hero-icon"><i class="fas fa-sliders-h"></i></div>
+                <h2>الإعدادات</h2>
+                <p>ظبط المظهر والصوت والبيانات على ذوقك، وكل اختيار بيتحفظ على جهازك.</p>
+            </div>
 
             <!-- Tabs Navigation -->
-            <div class="settings-tabs">
-                <div class="settings-tab active" onclick="switchSettingsTab('appearance')" id="tab-btn-appearance"><i
-                        class="fas fa-paint-brush"></i> المظهر</div>
-                <div class="settings-tab" onclick="switchSettingsTab('audio')" id="tab-btn-audio"><i
-                        class="fas fa-volume-up"></i> الصوت</div>
-                <div class="settings-tab" onclick="switchSettingsTab('data')" id="tab-btn-data"><i
-                        class="fas fa-database"></i> البيانات</div>
-                <div class="settings-tab" onclick="switchSettingsTab('about')" id="tab-btn-about"><i
-                        class="fas fa-info-circle"></i> حول</div>
+            <div class="settings-tabs" role="tablist" aria-label="أقسام الإعدادات">
+                <button type="button" role="tab" aria-selected="true" class="settings-tab active" onclick="switchSettingsTab('appearance')" id="tab-btn-appearance"><i
+                        class="fas fa-paint-brush"></i><span>المظهر</span></button>
+                <button type="button" role="tab" aria-selected="false" class="settings-tab" onclick="switchSettingsTab('audio')" id="tab-btn-audio"><i
+                        class="fas fa-volume-up"></i><span>الصوت</span></button>
+                <button type="button" role="tab" aria-selected="false" class="settings-tab" onclick="switchSettingsTab('data')" id="tab-btn-data"><i
+                        class="fas fa-database"></i><span>البيانات</span></button>
+                <button type="button" role="tab" aria-selected="false" class="settings-tab" onclick="switchSettingsTab('about')" id="tab-btn-about"><i
+                        class="fas fa-info-circle"></i><span>حول</span></button>
             </div>
 
             <!-- Tab 1: Appearance -->
             <div id="tab-content-appearance" class="settings-content active">
                 <div class="card">
                     <div class="settings-header"><i class="fas fa-paint-brush"></i> تخصيص المظهر</div>
+                    <p class="settings-intro">اختار الألوان المريحة لعينك، وجرّب الوضع النهاري أو الليلي بسرعة.</p>
+                    <div class="settings-mode-grid" aria-label="الوضع السريع">
+                        <button type="button" class="settings-mode-btn" onclick="changeTheme('light')"><i class="fas fa-sun"></i><span>نهاري واضح</span></button>
+                        <button type="button" class="settings-mode-btn" onclick="changeTheme('eye_night')"><i class="fas fa-moon"></i><span>ليلي مريح للعين</span></button>
+                    </div>
 
                     <label style="margin-bottom: 12px; display: block; font-weight: bold; color: var(--primary);">سمة التطبيق (الألوان)</label>
                     <select onchange="changeTheme(this.value)" id="theme-select" style="display:none;">
@@ -1117,6 +1158,7 @@
                         <option value="royal_blue">الأزرق الملكي (راقي)</option>
                         <option value="modern_white">الأبيض الحديث (رسمي)</option>
                         <option value="light">الأبيض (نهاري)</option>
+                        <option value="eye_night">ليلي مريح للعين 🌙</option>
                         <option value="luxury">الفخامة (أسود وذهبي)</option>
                         <option value="midnight">منتصف الليل (كحلي)</option>
                         <option value="night">الليلي العميق</option>
@@ -1137,44 +1179,50 @@
                         <!-- Populated dynamically via JS in app.js -->
                     </div>
 
-                    <label>حجم خط القرآن</label>
-                    <input type="range" min="18" max="40" value="24" oninput="changeFontSize(this.value)">
+                    <div class="settings-font-head">
+                        <label for="quran-font-range">حجم خط القرآن</label>
+                        <span id="settings-font-size-label">100%</span>
+                    </div>
+                    <input type="range" id="quran-font-range" min="19" max="48" value="27" oninput="setQuranFontSizePx(this.value)">
+                    <div id="settings-font-preview" class="settings-font-preview">﴿ إِنَّ هَٰذَا الْقُرْآنَ يَهْدِي لِلَّتِي هِيَ أَقْوَمُ ﴾</div>
                 </div>
             </div>
 
             <!-- Tab 2: Audio -->
             <div id="tab-content-audio" class="settings-content">
-                <div class="card">
+                <div class="card settings-audio-card">
                     <div class="settings-header"><i class="fas fa-bell"></i> إعدادات الصوت</div>
+                    <p class="settings-intro">الأذان والتنبيهات والتلاوة في مكان واحد، مرتبة من الأهم للأقل استخداماً.</p>
+                    <section class="settings-audio-section" aria-labelledby="audio-alerts-title"><h3 class="settings-subhead" id="audio-alerts-title"><i class="fas fa-bell"></i> التنبيهات والمواقيت</h3>
 
-                    <div class="settings-row">
+                    <div class="settings-row settings-switch-row">
                         <div>
-                            <div style="font-weight:bold;">تفعيل الأصوات</div>
-                            <small style="color:var(--text-sec)">أصوات التنبيه والاهتزاز</small>
+                            <div class="settings-row-title">صوت الأذان والاهتزاز</div>
+                            <small>تشغيل الأذان تلقائياً والاهتزاز مع الأذكار والتسبيح</small>
                         </div>
                         <input type="checkbox" id="sound-toggle" checked onchange="toggleSound()"
                             style="width:auto; transform:scale(1.5);">
                     </div>
 
-                    <div class="settings-row">
+                    <div class="settings-row settings-switch-row">
                         <div>
-                            <div style="font-weight:bold;">تنبيه قبل الصلاة</div>
+                            <div class="settings-row-title">تنبيه قبل الصلاة</div>
                             <small style="color:var(--text-sec)">إشعار قبل 15 دقيقة</small>
                         </div>
                         <input type="checkbox" id="pre-notify-toggle" checked onchange="togglePreNotify()"
                             style="width:auto; transform:scale(1.5);">
                     </div>
 
-                    <div class="settings-row">
+                    <div class="settings-row settings-switch-row">
                         <div>
-                            <div style="font-weight:bold;">وضع العمل في الخلفية</div>
+                            <div class="settings-row-title">وضع العمل في الخلفية</div>
                             <small style="color:var(--text-sec)">يمنع النظام من إيقاف التطبيق</small>
                         </div>
                         <input type="checkbox" id="wakelock-toggle" onchange="toggleWakeLock()"
                             style="width:auto; transform:scale(1.5);">
                     </div>
 
-                    <label>طريقة حساب مواقيت الصلاة</label>
+                    <label class="settings-field-label" for="prayer-method-select">طريقة حساب مواقيت الصلاة</label>
                     <select id="prayer-method-select" onchange="changePrayerMethod(this.value)">
                         <option value="5">الهيئة المصرية العامة للمساحة (مصر)</option>
                         <option value="4">أم القرى (مكة المكرمة)</option>
@@ -1198,12 +1246,12 @@
                         <option value="22">البرتغال</option>
                         <option value="23">الأردن</option>
                     </select>
-                    <label>مذهب حساب صلاة العصر</label>
+                    <label class="settings-field-label" for="prayer-school-select">مذهب حساب صلاة العصر</label>
                     <select id="prayer-school-select" onchange="changePrayerSchool(this.value)">
                         <option value="0">الشافعي والمالكي والحنبلي (الأغلب)</option>
                         <option value="1">الحنفي</option>
                     </select>
-                    <label>تعديل التاريخ الهجري يدوياً</label>
+                    <label class="settings-field-label" for="hijri-adj-select">تعديل التاريخ الهجري يدوياً</label>
                     <select id="hijri-adj-select" onchange="changeHijriAdjustment(this.value)">
                         <option value="-2">إنقاص يومين</option>
                         <option value="-1">إنقاص يوم</option>
@@ -1220,7 +1268,10 @@
                         لأن بعض المتصفحات والهواتف توقف التطبيق في الخلفية توفيراً للبطارية.
                     </small>
 
-                    <label>صوت الأذان (الموذن)</label>
+                    </section>
+
+                    <section class="settings-audio-section" aria-labelledby="audio-adhan-title"><h3 class="settings-subhead" id="audio-adhan-title"><i class="fas fa-mosque"></i> صوت الأذان</h3>
+                    <label class="settings-field-label" for="adhan-voice-select">صوت الأذان (المؤذن)</label>
                     <select id="adhan-voice-select" onchange="changeAdhanVoice(this.value)">
                         <option value="https://www.islamcan.com/audio/adhan/azan1.mp3">مكة المكرمة</option>
                         <option value="https://www.islamcan.com/audio/adhan/azan2.mp3">المدينة المنورة</option>
@@ -1229,78 +1280,84 @@
                         <option value="https://archive.org/download/Athan_Mawsoa_mp3/076-3.mp3">ناصر القطامي</option>
                         <option value="https://archive.org/download/Athan_Mawsoa_mp3/026.mp3">محمد رفعت</option>
                     </select>
-                    <button class="secondary" onclick="document.getElementById('custom-adhan-upload').click()"
-                        style="margin-top:5px; background:rgba(255,255,255,0.1); color:var(--text-main); font-size:0.9rem;">
-                        <i class="fas fa-cloud-upload-alt"></i> رفع ملف أذان خاص (MP3)
-                    </button>
+                    <div class="settings-audio-actions">
+                        <button type="button" class="secondary settings-audio-btn" onclick="document.getElementById('custom-adhan-upload').click()">
+                            <i class="fas fa-cloud-upload-alt"></i> رفع ملف أذان خاص
+                        </button>
+                        <button type="button" class="secondary settings-audio-btn" id="btn-test-adhan" onclick="testAdhan()"><i
+                                class="fas fa-play"></i> اختبار صوت الأذان</button>
+                        <button type="button" class="secondary settings-audio-btn settings-danger-btn" id="btn-remove-custom-adhan" onclick="removeCustomAdhan()" hidden>
+                            <i class="fas fa-trash-alt"></i> حذف الملف الخاص
+                        </button>
+                    </div>
                     <input type="file" id="custom-adhan-upload" accept="audio/*" style="display:none"
                         onchange="handleAdhanUpload(this)">
-                    <button class="secondary" id="btn-test-adhan" onclick="testAdhan()" style="margin-top:5px;"><i
-                            class="fas fa-play"></i> اختبار صوت الأذان</button>
+                    <p class="settings-audio-status" id="adhan-test-status" aria-live="polite"></p>
+                    </section>
 
                     <!-- Quran Reciter Section -->
-                    <div style="margin-top:20px; padding-top:15px; border-top:1px solid rgba(255,255,255,0.08);">
-                        <div class="settings-header" style="margin-bottom:12px; border:none; padding:0;">
+                    <section class="settings-audio-section settings-reciter-section" aria-labelledby="audio-reciter-title">
+                        <h3 class="settings-subhead" id="audio-reciter-title">
                             <i class="fas fa-quran"></i> صوت تلاوة القرآن
+                        </h3>
+                        <p class="settings-audio-help">اختار الشيخ، وجرّب صوته من سورة الفاتحة قبل ما تبدأ الاستماع.</p>
+                        <label class="settings-field-label" for="reciter-select-settings">اختر القارئ</label>
+                        <select id="reciter-select-settings" onchange="changeReciterFromSettings(this.value)"></select>
+                        <div class="settings-audio-actions settings-audio-actions-single">
+                            <button type="button" class="secondary settings-audio-btn" id="btn-test-reciter-settings" onclick="testSettingsReciter()">
+                                <i class="fas fa-play"></i> سماع تجربة القارئ
+                            </button>
                         </div>
-                        <label style="font-size:0.85rem; color:var(--text-sec);">اختر القارئ</label>
-                        <select id="reciter-select-settings" onchange="changeReciterFromSettings(this.value)"
-                            style="margin-bottom:10px; background:var(--bg-card); color:var(--primary); padding:10px; border-radius:10px; border:1px solid var(--primary); font-family:'Cairo';">
-                            <optgroup label="القراء المشهورون">
-                                <option value="https://server8.mp3quran.net/afs/">مشاري راشد العفاسي</option>
-                                <option value="https://cdn.mp3quran.net/audio/abdulbasit-abdulsamad/r3/">عبدالباسط عبدالصمد</option>
-                                <option value="https://server13.mp3quran.net/husr/">محمود خليل الحصري</option>
-                                <option value="https://server11.mp3quran.net/sds/">عبدالرحمن السديس</option>
-                                <option value="https://server7.mp3quran.net/shur/">سعود الشريم</option>
-                                <option value="https://server10.mp3quran.net/minsh/">محمد صديق المنشاوي</option>
-                                <option value="https://server8.mp3quran.net/frs_a/">فارس عباد</option>
-                                <option value="https://server6.mp3quran.net/abkr/">إدريس أبكر</option>
-                                <option value="https://server10.mp3quran.net/jleel/">خالد الجليل</option>
-                                <option value="https://server11.mp3quran.net/hazza/">هزاع البلوشي</option>
-                            </optgroup>
+                        <p class="settings-audio-status" id="reciter-test-status" aria-live="polite"></p>
+
+                        <div class="settings-row settings-switch-row">
+                            <div>
+                                <div class="settings-row-title">التشغيل التلقائي للسورة التالية</div>
+                                <small>ينتقل للسورة اللي بعدها لما التلاوة تخلص</small>
+                            </div>
+                            <input type="checkbox" id="auto-next-toggle" checked onchange="toggleAutoNext()" aria-label="التشغيل التلقائي للسورة التالية">
+                        </div>
+
+                        <div class="settings-row settings-switch-row">
+                            <div>
+                                <div class="settings-row-title">تكرار السورة</div>
+                                <small>يعيد نفس السورة، وبيوقف التشغيل التلقائي عشان ما يتعارضوش</small>
+                            </div>
+                            <input type="checkbox" id="repeat-surah-toggle" onchange="toggleRepeatSurah()" aria-label="تكرار السورة">
+                        </div>
+
+                        <label class="settings-field-label" for="playback-speed">سرعة التلاوة</label>
+                        <select id="playback-speed" onchange="changePlaybackSpeed(this.value)">
+                            <option value="0.5">بطيئة جداً ×0.5</option>
+                            <option value="0.75">بطيئة ×0.75</option>
+                            <option value="1" selected>طبيعية ×1</option>
+                            <option value="1.25">أسرع شوية ×1.25</option>
+                            <option value="1.5">سريعة ×1.5</option>
+                            <option value="1.75">سريعة جداً ×1.75</option>
+                            <option value="2">أقصى سرعة ×2</option>
                         </select>
-
-                        <div class="settings-row" style="margin-top:8px;">
-                            <div>
-                                <div style="font-weight:bold;">التشغيل التلقائي للسورة التالية</div>
-                                <small style="color:var(--text-sec)">انتقال تلقائي للسورة بعد انتهاء التلاوة</small>
-                            </div>
-                            <input type="checkbox" id="auto-next-toggle" checked onchange="toggleAutoNext()"
-                                style="width:auto; transform:scale(1.5);">
-                        </div>
-
-                        <div class="settings-row" style="margin-top:8px;">
-                            <div>
-                                <div style="font-weight:bold;">تكرار السورة</div>
-                                <small style="color:var(--text-sec)">تكرار الاستماع للسورة نفسها</small>
-                            </div>
-                            <input type="checkbox" id="repeat-surah-toggle" onchange="toggleRepeatSurah()"
-                                style="width:auto; transform:scale(1.5);">
-                        </div>
-
-                        <label style="font-size:0.85rem; color:var(--text-sec); margin-top:10px; display:block;">سرعة
-                            التلاوة</label>
-                        <div style="display:flex; align-items:center; gap:10px;">
-                            <input type="range" id="playback-speed" min="0.5" max="2" step="0.25" value="1"
-                                oninput="changePlaybackSpeed(this.value)" style="flex:1;">
-                            <span id="speed-label"
-                                style="color:var(--primary); font-family:'Cairo'; font-weight:bold; min-width:35px; text-align:center;">×1</span>
-                        </div>
-                    </div>
+                        <p class="settings-audio-help">السرعة المختارة بتتحفظ وبتتطبق على التلاوة الحالية واللي بعدها.</p>
+                    </section>
                 </div>
             </div>
 
             <!-- Tab 3: Data -->
             <div id="tab-content-data" class="settings-content">
-                <div class="card">
-                    <div class="flex-between">
-                        <div class="settings-header" style="margin-bottom:0; border:none;"><i
-                                class="fas fa-history"></i>
-                            السجل المحفوظ</div>
-                        <button class="secondary" style="width:auto; padding:5px 15px; font-size:0.8rem;"
-                            onclick="clearBookmarkHistory()">مسح الكل</button>
-                    </div>
-                    <div id="bookmark-history-list" style="margin-top:10px; max-height:200px; overflow-y:auto;"></div>
+                <p class="settings-intro settings-tab-intro">بياناتك محفوظة على جهازك. من هنا تقدر تراجع سجل العلامات، تعمل نسخة احتياطية، تفعّل التنبيهات، وتثبّت التطبيق.</p>
+                <div class="card records-card">
+                    <details class="records-dropdown" id="records-dropdown">
+                        <summary class="records-summary">
+                            <span class="records-summary-title"><i class="fas fa-history"></i> السجلات المحفوظة</span>
+                            <span class="records-count-badge"><span id="records-count">٠</span> سجل</span>
+                            <i class="fas fa-chevron-down records-chevron"></i>
+                        </summary>
+                        <p class="records-hint">مرتبة ومرقمة، أحدث سجل الأول. دوس على أي سجل يفتح مكانه في المصحف على طول.</p>
+                        <div class="records-tools">
+                            <input type="search" id="records-search" class="records-search" placeholder="ابحث برقم السورة أو اسمها أو رقم الآية…" oninput="renderBookmarkHistory()">
+                            <button type="button" class="secondary records-clear" id="records-clear-btn" onclick="clearBookmarkHistory()">مسح الكل</button>
+                        </div>
+                        <div id="bookmark-history-list" class="records-list"></div>
+                    </details>
                 </div>
 
                 <div class="card"
@@ -1312,64 +1369,74 @@
                         نقلها لجهاز آخر.
                     </p>
 
-                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                    <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px;">
                         <button onclick="backupData()"
                             style="background: var(--bg-card); color: var(--primary); border: 1px solid var(--primary); font-size: 0.9rem;">
-                            <i class="fas fa-download" style="margin-left: 5px;"></i> نسخ احتياطي
+                            <i class="fas fa-download" style="margin-left: 5px;"></i> تصدير نسخة
                         </button>
-
+                        <button onclick="shareBackup()"
+                            style="background: var(--bg-card); color: var(--primary); border: 1px solid var(--primary); font-size: 0.9rem;">
+                            <i class="fas fa-share-alt" style="margin-left: 5px;"></i> مشاركة النسخة
+                        </button>
                         <button onclick="document.getElementById('restore-input').click()"
-                            style="background: var(--primary); color: #000; font-size: 0.9rem;">
-                            <i class="fas fa-upload" style="margin-left: 5px;"></i> استعادة
+                            style="background: #047857; color: #fff; font-size: 0.9rem;">
+                            <i class="fas fa-upload" style="margin-left: 5px;"></i> استيراد نسخة
                         </button>
                     </div>
+                    <p id="backup-meta-text" style="font-size:0.82rem; color:var(--text-sec); margin:12px 0 0; line-height:1.6;">لسه ما عملتش نسخة احتياطية.</p>
                     <input type="file" id="restore-input" accept=".json" style="display:none"
                         onchange="restoreData(this)">
                 </div>
 
-                <!-- Push Notifications Card -->
+                <!-- Local Notifications Card -->
                 <div class="card"
                     style="border:1px solid rgba(212,175,55,0.3); background:rgba(212,175,55,0.03); margin-top:10px;">
-                    <div class="settings-header"><i class="fas fa-bell"></i> الإشعارات الفورية (Push)</div>
+                    <div class="settings-header"><i class="fas fa-bell"></i> تنبيهات الصلاة والأذكار</div>
                     <p style="font-size:0.85rem; color:var(--text-sec); line-height:1.6; margin-bottom:15px;">
-                        استقبل إشعارات دينية وتذكيرات مباشرة على شاشتك حتى لو التطبيق مغلق 📲
+                        تنبيهات محلية من جهازك لمواقيت الصلاة والأذكار. على بعض الهواتف لازم التطبيق يكون مثبّتاً أو مفتوحاً عشان التنبيه يوصل في معاده.
                     </p>
 
                     <div id="notif-status-bar"
-                        style="padding:10px 14px; border-radius:10px; margin-bottom:12px; font-size:0.85rem; display:flex; align-items:center; gap:8px; background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.08);">
-                        <i class="fas fa-circle" id="notif-status-icon" style="font-size:0.6rem; color:#888;"></i>
+                        style="padding:10px 14px; border-radius:10px; margin-bottom:12px; font-size:0.85rem; display:flex; align-items:center; gap:8px; background:var(--bg-body); border:1px solid var(--card-border);">
+                        <i class="fas fa-circle" id="notif-status-icon" style="font-size:0.6rem; color:#64748B;"></i>
                         <span id="notif-status-text">جارٍ التحقق من حالة الإشعارات...</span>
                     </div>
+                    <p id="notif-next-text" style="font-size:0.82rem; color:var(--text-sec); margin:-4px 0 12px; line-height:1.6;"></p>
 
                     <button onclick="requestNotifyPermission()" id="btn-enable-notif"
                         style="background:linear-gradient(135deg,#d4af37,#b8860b); color:#000; font-weight:bold; font-size:0.95rem; margin-bottom:10px;">
                         <i class="fas fa-bell"></i> تفعيل الإشعارات
                     </button>
 
-                    <div class="fcm-token-box" style="display:none;">
-                        <label style="font-size:0.8rem; color:var(--text-sec);">FCM Token (للاختبار):</label>
-                        <div style="display:flex; gap:8px; margin-top:5px;">
-                            <input type="text" id="fcm-token-display" readonly
-                                style="flex:1; font-size:0.7rem; padding:8px; border-radius:8px; background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.1); color:var(--text-sec);">
-                            <button
-                                onclick="navigator.clipboard.writeText(document.getElementById('fcm-token-display').value).then(()=>showToast('تم نسخ الـ Token ✓'))"
-                                style="width:auto; padding:8px 12px; background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.1); border-radius:8px; color:var(--primary); font-size:0.9rem;">
-                                <i class="fas fa-copy"></i>
-                            </button>
-                        </div>
-                        <p style="font-size:0.75rem; color:var(--text-sec); margin-top:8px; line-height:1.5;">
-                            💡 انسخ هذا الـ Token واستخدمه في Firebase Console أو API لإرسال إشعار تجريبي
-                        </p>
+                    <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+                        <button onclick="testLocalNotification()" style="background:var(--bg-card); color:var(--primary); border:1px solid var(--primary); font-size:.9rem;">
+                            <i class="fas fa-paper-plane"></i> تجربة إشعار
+                        </button>
+                        <button id="btn-install-app" onclick="installApp()" style="background:#047857; color:#fff; font-size:.9rem;">
+                            <i class="fas fa-download"></i> تثبيت التطبيق
+                        </button>
                     </div>
+                </div>
+
+                <div class="card settings-install-card">
+                    <div class="settings-install-icon"><i class="fas fa-mobile-alt"></i></div>
+                    <div class="settings-install-copy">
+                        <div class="settings-header"><i class="fas fa-download"></i> تثبيت تطبيق النور</div>
+                        <p id="install-status-text">افتح التطبيق من كروم وسيظهر لك عرض التثبيت، أو دوس الزر ده في أي وقت.</p>
+                    </div>
+                    <button type="button" class="settings-install-btn" onclick="installApp()">
+                        <i class="fas fa-download"></i> ثبّت التطبيق
+                    </button>
                 </div>
             </div>
 
 
             <!-- Tab 4: About -->
             <div id="tab-content-about" class="settings-content">
+                <p class="settings-intro settings-tab-intro">تعرف على التطبيق ومميزاته وآخر تحديثاته، وفي الآخر خالص هتلاقي مشاركة التطبيق مع الأحباب.</p>
 
                 <!-- App Hero Section -->
-                <div class="card" style="background: linear-gradient(135deg, rgba(0,0,0,0.6) 0%, rgba(212,175,55,0.08) 100%); border: 1px solid rgba(212,175,55,0.25); padding: 30px; text-align:center; position:relative; overflow:hidden;">
+                <div class="card" style="background: linear-gradient(135deg, rgba(4,120,87,0.08) 0%, rgba(212,175,55,0.14) 100%); border: 1px solid rgba(212,175,55,0.25); padding: 30px; text-align:center; position:relative; overflow:hidden;">
 
                     <!-- Background glow -->
                     <div style="position:absolute; top:-40px; left:50%; transform:translateX(-50%); width:200px; height:200px; background:radial-gradient(circle, rgba(212,175,55,0.12) 0%, transparent 70%); pointer-events:none;"></div>
@@ -1388,7 +1455,7 @@
                     <p style="color:var(--text-sec); font-size:0.9rem; margin:0 0 12px;">مرافقك الروحاني اليومي</p>
                     <div style="display:inline-flex; align-items:center; gap:8px; background:rgba(212,175,55,0.15); border:1px solid rgba(212,175,55,0.3); border-radius:20px; padding:5px 16px;">
                         <i class="fas fa-star" style="color:var(--primary); font-size:0.75rem;"></i>
-                        <span style="color:var(--primary); font-size:0.85rem; font-weight:bold;">الإصدار الذهبي 3.0.0 Version :3</span>
+                        <span style="color:var(--primary); font-size:0.85rem; font-weight:bold;">الإصدار الذهبي 3.0.0</span>
                     </div>
                 </div>
 
@@ -1399,12 +1466,12 @@
                         <div style="font-size:0.75rem; color:var(--text-sec); margin-top:3px;">سورة</div>
                     </div>
                     <div class="card" style="text-align:center; padding:16px; border:1px solid rgba(16,185,129,0.2);">
-                        <div style="font-size:1.6rem; font-weight:bold; color:#10B981; font-family:'Cairo';">6236</div>
+                        <div style="font-size:1.6rem; font-weight:bold; color:var(--primary); font-family:'Cairo';">6236</div>
                         <div style="font-size:0.75rem; color:var(--text-sec); margin-top:3px;">آية كريمة</div>
                     </div>
                     <div class="card" style="text-align:center; padding:16px; border:1px solid rgba(99,102,241,0.2);">
-                        <div style="font-size:1.6rem; font-weight:bold; color:#818cf8; font-family:'Cairo';">+15</div>
-                        <div style="font-size:0.75rem; color:var(--text-sec); margin-top:3px;">خدمة إسلامية</div>
+                        <div style="font-size:1.6rem; font-weight:bold; color:#6366F1; font-family:'Cairo';">+17</div>
+                        <div style="font-size:0.75rem; color:var(--text-sec); margin-top:3px;">قسم وخدمة</div>
                     </div>
                 </div>
 
@@ -1414,49 +1481,49 @@
                         <i class="fas fa-th-large"></i> مميزات التطبيق
                     </h3>
                     <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
-                        <div style="background:rgba(255,255,255,0.03); border-radius:12px; padding:12px; display:flex; align-items:center; gap:10px; border:1px solid rgba(255,255,255,0.05);">
+                        <div style="background:var(--bg-body); border-radius:12px; padding:12px; display:flex; align-items:center; gap:10px; border:1px solid var(--card-border);">
                             <div style="width:36px; height:36px; background:linear-gradient(135deg,#d4af37,#b8860b); border-radius:10px; display:flex; align-items:center; justify-content:center; flex-shrink:0;">
                                 <i class="fas fa-book-open" style="color:#000; font-size:0.9rem;"></i>
                             </div>
                             <span style="font-size:0.85rem; font-weight:bold;">المصحف الشريف</span>
                         </div>
-                        <div style="background:rgba(255,255,255,0.03); border-radius:12px; padding:12px; display:flex; align-items:center; gap:10px; border:1px solid rgba(255,255,255,0.05);">
+                        <div style="background:var(--bg-body); border-radius:12px; padding:12px; display:flex; align-items:center; gap:10px; border:1px solid var(--card-border);">
                             <div style="width:36px; height:36px; background:linear-gradient(135deg,#10B981,#059669); border-radius:10px; display:flex; align-items:center; justify-content:center; flex-shrink:0;">
                                 <i class="fas fa-hands-praying" style="color:#fff; font-size:0.9rem;"></i>
                             </div>
                             <span style="font-size:0.85rem; font-weight:bold;">الأذكار والأدعية</span>
                         </div>
-                        <div style="background:rgba(255,255,255,0.03); border-radius:12px; padding:12px; display:flex; align-items:center; gap:10px; border:1px solid rgba(255,255,255,0.05);">
+                        <div style="background:var(--bg-body); border-radius:12px; padding:12px; display:flex; align-items:center; gap:10px; border:1px solid var(--card-border);">
                             <div style="width:36px; height:36px; background:linear-gradient(135deg,#6366F1,#4F46E5); border-radius:10px; display:flex; align-items:center; justify-content:center; flex-shrink:0;">
                                 <i class="fas fa-clock" style="color:#fff; font-size:0.9rem;"></i>
                             </div>
                             <span style="font-size:0.85rem; font-weight:bold;">مواقيت الصلاة</span>
                         </div>
-                        <div style="background:rgba(255,255,255,0.03); border-radius:12px; padding:12px; display:flex; align-items:center; gap:10px; border:1px solid rgba(255,255,255,0.05);">
+                        <div style="background:var(--bg-body); border-radius:12px; padding:12px; display:flex; align-items:center; gap:10px; border:1px solid var(--card-border);">
                             <div style="width:36px; height:36px; background:linear-gradient(135deg,#F59E0B,#D97706); border-radius:10px; display:flex; align-items:center; justify-content:center; flex-shrink:0;">
                                 <i class="fas fa-dharmachakra" style="color:#fff; font-size:0.9rem;"></i>
                             </div>
                             <span style="font-size:0.85rem; font-weight:bold;">السبحة الإلكترونية</span>
                         </div>
-                        <div style="background:rgba(255,255,255,0.03); border-radius:12px; padding:12px; display:flex; align-items:center; gap:10px; border:1px solid rgba(255,255,255,0.05);">
+                        <div style="background:var(--bg-body); border-radius:12px; padding:12px; display:flex; align-items:center; gap:10px; border:1px solid var(--card-border);">
                             <div style="width:36px; height:36px; background:linear-gradient(135deg,#EC4899,#BE185D); border-radius:10px; display:flex; align-items:center; justify-content:center; flex-shrink:0;">
                                 <i class="fas fa-compass" style="color:#fff; font-size:0.9rem;"></i>
                             </div>
                             <span style="font-size:0.85rem; font-weight:bold;">بوصلة القبلة</span>
                         </div>
-                        <div style="background:rgba(255,255,255,0.03); border-radius:12px; padding:12px; display:flex; align-items:center; gap:10px; border:1px solid rgba(255,255,255,0.05);">
+                        <div style="background:var(--bg-body); border-radius:12px; padding:12px; display:flex; align-items:center; gap:10px; border:1px solid var(--card-border);">
                             <div style="width:36px; height:36px; background:linear-gradient(135deg,#ef4444,#b91c1c); border-radius:10px; display:flex; align-items:center; justify-content:center; flex-shrink:0;">
                                 <i class="fas fa-broadcast-tower" style="color:#fff; font-size:0.9rem;"></i>
                             </div>
                             <span style="font-size:0.85rem; font-weight:bold;">إذاعة القرآن</span>
                         </div>
-                        <div style="background:rgba(255,255,255,0.03); border-radius:12px; padding:12px; display:flex; align-items:center; gap:10px; border:1px solid rgba(255,255,255,0.05);">
+                        <div style="background:var(--bg-body); border-radius:12px; padding:12px; display:flex; align-items:center; gap:10px; border:1px solid var(--card-border);">
                             <div style="width:36px; height:36px; background:linear-gradient(135deg,#0EA5E9,#0284C7); border-radius:10px; display:flex; align-items:center; justify-content:center; flex-shrink:0;">
                                 <i class="fas fa-calendar-alt" style="color:#fff; font-size:0.9rem;"></i>
                             </div>
                             <span style="font-size:0.85rem; font-weight:bold;">التقويم الهجري</span>
                         </div>
-                        <div style="background:rgba(255,255,255,0.03); border-radius:12px; padding:12px; display:flex; align-items:center; gap:10px; border:1px solid rgba(255,255,255,0.05);">
+                        <div style="background:var(--bg-body); border-radius:12px; padding:12px; display:flex; align-items:center; gap:10px; border:1px solid var(--card-border);">
                             <div style="width:36px; height:36px; background:linear-gradient(135deg,#8B5CF6,#6D28D9); border-radius:10px; display:flex; align-items:center; justify-content:center; flex-shrink:0;">
                                 <i class="fas fa-book-reader" style="color:#fff; font-size:0.9rem;"></i>
                             </div>
@@ -1482,18 +1549,17 @@
                         <details class="changelog-item" style="margin-bottom:16px; position:relative;" open>
                             <summary style="display:flex; justify-content:space-between; align-items:center;">
                                 <div style="position:absolute; right:-26px; top:4px; width:10px; height:10px; background:var(--primary); border-radius:50%; box-shadow:0 0 8px rgba(212,175,55,0.6);"></div>
-                                <span style="font-size:0.85rem; color:var(--primary); font-weight:bold;">الإصدار الذهبي 3.0.0 (Version :3) — جديد</span>
+                                <span style="font-size:0.85rem; color:var(--primary); font-weight:bold;">الإصدار الذهبي 3.0.0 — جديد</span>
                                 <i class="fas fa-chevron-down" style="font-size:0.75rem; color:var(--text-sec); margin-right:8px;"></i>
                             </summary>
                             <div style="font-size:0.8rem; color:var(--text-sec); line-height:1.6; margin-top:8px; padding-left:10px;">
-                                • دعم كامل للتشغيل بدون إنترنت 100% للقرآن والأذكار والبحث.<br>
-                                • بطاقة تهنئة تفاعلية باسم المستخدم عند الارتقاء بالمستوى.<br>
-                                • دليل إرشادي لنظام النقاط والتميز.<br>
-                                • زر تبديل سريع للمظهر بالرئيسية 🎨.<br>
-                                • خيار نسخ ومشاركة الآية اليومية.<br>
-                                • إصلاح زر العودة والتنقل وتثبيته بالهواتف.<br>
-                                • منع نسخ النصوص لحماية المحتوى.<br>
-                                • حل مشاكل أزرار اللمس.
+                                • مصحف أبيض واضح ببحث قوي بالسورة والجزء والصفحة والآية، وبحث بالصوت بالميكروفون.<br>
+                                • أذكار موسعة 94 ذكر في 15 قسم مع بحث يفهم الموضوع.<br>
+                                • قصص إسلامية 40 قصة مع الاستماع للقصة.<br>
+                                • قبلة مظبوطة وأقرب المساجد مفهرسة بالمسافة والاتجاهات.<br>
+                                • وضع ليلي مريح وآية يومية 30 آية من غير تكرار.<br>
+                                • تنبيهات صلاة وأذكار محلية، ونوافذ حديثة من تصميم التطبيق.<br>
+                                • تحديثات بتوصل في ثواني، وتثبيت من كروم على الشاشة الرئيسية.
                             </div>
                         </details>
 
@@ -1544,16 +1610,13 @@
 
                 <!-- Action Buttons -->
                 <div style="margin-top:15px; display:flex; flex-direction:column; gap:10px;">
-                    <button onclick="shareApp()" style="background:linear-gradient(135deg,var(--primary),#b8860b); color:#000; font-weight:bold; display:flex; align-items:center; justify-content:center; gap:8px; width:100%;">
-                        <i class="fas fa-share-alt"></i> مشاركة التطبيق مع الأحباب
-                    </button>
                     <button onclick="showAboutApp()" class="secondary" style="display:flex; align-items:center; justify-content:center; gap:8px; width:100%; background:rgba(212,175,55,0.08) !important; border:1px solid rgba(212,175,55,0.2) !important; color:var(--primary) !important;">
                         <i class="fas fa-star"></i> كل مميزات التطبيق
                     </button>
                 </div>
 
                 <!-- Developer Card -->
-                <div class="card" style="margin-top:15px; background:rgba(0,0,0,0.3); border:1px solid rgba(255,255,255,0.06);">
+                <div class="card" style="margin-top:15px; background:var(--bg-card); border:1px solid var(--card-border);">
                     <div style="display:flex; align-items:center; justify-content:space-between;">
                         <div style="text-align:right;">
                             <div style="font-size:0.75rem; color:var(--text-sec); margin-bottom:3px;">تصميم وبرمجة</div>
@@ -1572,9 +1635,25 @@
                 <!-- Footer -->
                 <div style="text-align:center; margin-top:20px; margin-bottom:10px;">
                     <p style="color:var(--text-sec); font-size:0.8rem; line-height:1.8;">
-                        صُنع بـ <i class="fas fa-heart" style="color:#ef4444;"></i> لوجه الله<br>
-                        <span style="color:rgba(255,255,255,0.2);">© 2026 تطبيق النور — جميع الحقوق محفوظة</span>
+                        صُنع بـ <i class="fas fa-heart" style="color:#DC2626;"></i> لوجه الله<br>
+                        <span style="color:var(--text-sec);">© 2026 تطبيق النور — جميع الحقوق محفوظة</span>
                     </p>
+                </div>
+
+                <!-- Share is intentionally the very last thing in Settings/About. -->
+                <div class="card settings-share-card">
+                    <div class="settings-share-icon"><i class="fas fa-share-alt"></i></div>
+                    <h3>مشاركة التطبيق مع الأحباب</h3>
+                    <p>ابعت آخر نسخة من التطبيق على طول، والرابط بيفتح التطبيق مباشرة عشان يثبّته من كروم.</p>
+                    <div class="settings-share-link" dir="ltr">https://ehabamr062-ux.github.io/Quran/</div>
+                    <div class="settings-share-actions">
+                        <button type="button" class="settings-share-btn" onclick="shareApp()">
+                            <i class="fas fa-share-alt"></i> مشاركة التطبيق مع الأحباب
+                        </button>
+                        <button type="button" class="secondary settings-copy-link-btn" onclick="copyAppLink()">
+                            <i class="fas fa-copy"></i> نسخ الرابط
+                        </button>
+                    </div>
                 </div>
 
 
@@ -1582,6 +1661,19 @@
         </div>
 
 
+    </div>
+
+    <div id="install-banner" class="install-banner" role="dialog" aria-labelledby="install-banner-title" aria-describedby="install-banner-text" hidden>
+        <button type="button" class="install-banner-close" onclick="dismissInstallBanner()" aria-label="إغلاق نافذة التثبيت"><i class="fas fa-times"></i></button>
+        <div class="install-banner-icon"><i class="fas fa-quran"></i></div>
+        <div class="install-banner-copy">
+            <h3 id="install-banner-title">ثبّت تطبيق النور</h3>
+            <p id="install-banner-text">خليه على شاشتك الرئيسية وافتحه بسرعة، وهيشتغل معاك من غير ما تدور على الرابط كل مرة.</p>
+        </div>
+        <div class="install-banner-actions">
+            <button type="button" class="install-banner-install" onclick="installApp()"><i class="fas fa-download"></i> تثبيت دلوقتي</button>
+            <button type="button" class="install-banner-later" onclick="dismissInstallBanner()">بعدين</button>
+        </div>
     </div>
 
     <div class="mini-player" id="mini-player" onclick="navTo('listen')">
@@ -1607,9 +1699,8 @@
     <audio id="main-audio" preload="none"></audio>
     <audio id="adhan-audio" preload="none"></audio>
     <audio id="silent-audio" preload="none" loop src="data:audio/mp3;base64,//NExAAAAANIAAAAAExBTUUzLjEwMKqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq"></audio>
-    <audio id="radio-player" preload="none"></audio>
 
-    <script src="app.js?v=9" defer></script>
+    <script src="app.js?v=27" defer></script>
 </body>
 
 </html>

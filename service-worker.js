@@ -1,6 +1,6 @@
 // Bump this version (and the ?v= numbers in index.html) with every release,
 // otherwise users keep getting the old cached copy.
-const CACHE_NAME = 'al-noor-cache-v9';
+const CACHE_NAME = 'al-noor-cache-v27';
 // Tafseer cache survives app updates: a surah/ayah tafseer fetched once
 // stays available offline afterwards.
 const TAFSEER_CACHE = 'al-noor-tafseer-v1';
@@ -93,7 +93,7 @@ self.addEventListener('fetch', event => {
                     }
                     return response;
                 })
-                // ignoreSearch: index.html requests app.js?v=9 while the
+                // ignoreSearch: index.html requests app.js?v=27 while the
                 // precache stored plain app.js; both must match offline.
                 .catch(() => caches.match(event.request, { ignoreSearch: true }))
         );
@@ -175,11 +175,13 @@ setInterval(checkDueAlarms, 10000);
 // Notification Click Handler to open app
 self.addEventListener('notificationclick', event => {
     event.notification.close();
-    const url = event.notification.data?.url || '/';
+    const rawUrl = event.notification.data?.url || './';
+    const url = new URL(rawUrl.replace(/^\/#/, './#'), self.registration.scope).href;
     event.waitUntil(
-        self.clients.matchAll({ type: 'window' }).then(windowClients => {
+        self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(windowClients => {
             for (let client of windowClients) {
-                if (client.url.includes(url) && 'focus' in client) {
+                if (client.url.startsWith(self.registration.scope) && 'focus' in client) {
+                    if ('navigate' in client) client.navigate(url).catch(() => {});
                     return client.focus();
                 }
             }
