@@ -1,11 +1,11 @@
 # تشغيل أذان فايربيس والتطبيق مقفول
 
-الكود جاهز محلياً، لكنه لا يعمل فعلياً قبل إعداد مشروع Firebase ونشر الدوال. لا توجد بيانات مشروع حقيقية في الكود الحالي.
+مشروع Firebase «Al Noor» اتعمل ومعرّفه `al-noor-9f676`، واتسجل فيه تطبيق Web. الكود المحلي مربوط بمعرّف المشروع في `.firebaserc` و`firebase-config.js`، لكنه لا يعمل فعلياً قبل نسخ باقي قيم Web app الحقيقية ومفتاح Web Push ونشر الدوال.
 
 ## الإعداد مرة واحدة
 
-1. أنشئ مشروعاً في Firebase Console، أو استخدم مشروعاً خاصاً بتطبيق النور.
-2. أضف Web app وانسخ `firebaseConfig` إلى `firebase-config.js`.
+1. افتح مشروع `al-noor-9f676` في Firebase Console.
+2. من Project settings > Your apps > Web app انسخ القيم الحقيقية المتبقية (`apiKey` و`messagingSenderId` و`appId`) إلى `firebase-config.js`. لا تستخدم قيماً متوقعة أو منقولة من تقرير غير موثّق.
 3. من Project settings > Cloud Messaging > Web configuration > Web Push certificates أنشئ Key pair، وضع Public key في `vapidKey`.
 4. فعّل Authentication > Sign-in method > Anonymous.
 5. أنشئ Cloud Firestore.
@@ -14,7 +14,7 @@
 8. من مجلد المشروع انشر الدوال والقواعد فقط:
 
 ```bash
-firebase deploy --only functions,firestore:rules
+firebase deploy --project al-noor-9f676 --only functions,firestore:rules
 ```
 
 9. ارفع ملفات التطبيق بعد موافقة عمرو، ثم افتح الإعدادات > الصوت > «أذان فايربيس والتطبيق مقفول» وفعّله واسمح بالإشعارات.
