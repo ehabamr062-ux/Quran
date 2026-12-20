@@ -342,7 +342,7 @@ const ensureHtml2Canvas = () => (typeof html2canvas !== 'undefined')
     ? Promise.resolve() : loadScriptOnce('https://html2canvas.hertzen.com/dist/html2canvas.min.js');
 // Full mushaf data (1.38MB) loads only when reading/searching/juz is opened.
 const ensureQuranData = () => (typeof QURAN_DATA !== 'undefined')
-    ? Promise.resolve() : loadScriptOnce('quran_data.js?v=32');
+    ? Promise.resolve() : loadScriptOnce('quran_data.js?v=33');
 
 // --- ALADHAN API: prayer times, Hijri dates, occasions, imsakiya ---
 // One explicit calendar method everywhere (Umm al-Qura, UAQ) so the home
@@ -1217,6 +1217,8 @@ function initApp() {
     if (preNotify !== null) {
         document.getElementById('pre-notify-toggle').checked = preNotify === 'true';
     }
+
+    updateDailyVerseNotificationUI();
 
     // Load wake lock setting
     const wakeLockEnabled = localStorage.getItem('wakelock_enabled');
@@ -3227,6 +3229,7 @@ function updateNotifyStatusUI() {
     const text = document.getElementById('notif-status-text');
     const btn = document.getElementById('btn-enable-notif');
     if (!icon || !text) return;
+    updateDailyVerseNotificationUI();
 
     if (!('Notification' in window)) {
         icon.style.color = '#ef4444';
@@ -3264,12 +3267,119 @@ function updateNotifyStatusUI() {
     }
 }
 
+
+// --- Daily verse notification setting ---
+const DAILY_VERSE_NOTIFICATION_ENABLED_KEY = 'daily_verse_notification_enabled';
+const DAILY_VERSE_NOTIFICATION_TIME_KEY = 'daily_verse_notification_time';
+const DAILY_VERSE_NOTIFICATION_DEFAULT_TIME = '08:00';
+
+function normalizeDailyVerseNotificationTime(value) {
+    const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(String(value || ''));
+    return match ? match[0] : DAILY_VERSE_NOTIFICATION_DEFAULT_TIME;
+}
+
+function getDailyVerseNotificationSettings() {
+    return {
+        // On by default: Amr asked for a daily verse. It still cannot
+        // send anything until the browser notification permission is granted.
+        enabled: localStorage.getItem(DAILY_VERSE_NOTIFICATION_ENABLED_KEY) !== 'false',
+        time: normalizeDailyVerseNotificationTime(localStorage.getItem(DAILY_VERSE_NOTIFICATION_TIME_KEY))
+    };
+}
+
+function updateDailyVerseNotificationUI() {
+    const toggle = document.getElementById('daily-verse-notif-toggle');
+    const timeInput = document.getElementById('daily-verse-notif-time');
+    const status = document.getElementById('daily-verse-notif-status');
+    if (!toggle && !timeInput && !status) return;
+    const settings = getDailyVerseNotificationSettings();
+    if (toggle) toggle.checked = settings.enabled;
+    if (timeInput) {
+        timeInput.value = settings.time;
+        timeInput.disabled = !settings.enabled;
+    }
+    if (!status) return;
+    if (!settings.enabled) {
+        status.textContent = 'إشعار آية اليوم متوقف.';
+        return;
+    }
+    if (!('Notification' in window)) {
+        status.textContent = 'متصفحك لا يدعم الإشعارات، فإشعار آية اليوم مش هيوصل هنا.';
+        return;
+    }
+    if (Notification.permission === 'denied') {
+        status.textContent = 'الإشعارات محظورة من المتصفح. فعّلها من إعدادات المتصفح عشان آية اليوم توصلك.';
+        return;
+    }
+    if (Notification.permission !== 'granted') {
+        status.textContent = 'إشعار آية اليوم جاهز، بس لازم تفعّل الإشعارات الأول من الزر اللي تحت.';
+        return;
+    }
+    try {
+        const next = JSON.parse(localStorage.getItem('scheduled_alarms') || '[]')
+            .filter(a => ['daily_verse', 'daily_verse_tomorrow'].includes(a.id) && a.fireAt > Date.now())
+            .sort((a, b) => a.fireAt - b.fireAt)[0];
+        status.textContent = next
+            ? 'إشعار آية اليوم شغال. اللي جاي: ' + new Date(next.fireAt).toLocaleString('ar-EG', { weekday: 'long', hour: 'numeric', minute: '2-digit' }) + '.'
+            : 'إشعار آية اليوم شغال وبيتجدول لليوم وبكرة.';
+    } catch (e) {
+        status.textContent = 'إشعار آية اليوم شغال وبيتجدول لليوم وبكرة.';
+    }
+}
+
+async function toggleDailyVerseNotification() {
+    const toggle = document.getElementById('daily-verse-notif-toggle');
+    const enabled = !!toggle?.checked;
+    if (!enabled) {
+        localStorage.setItem(DAILY_VERSE_NOTIFICATION_ENABLED_KEY, 'false');
+        await Notifier.cancelDailyVerseNotifications();
+        updateDailyVerseNotificationUI();
+        updateNotifyStatusUI();
+        showToast('إشعار آية اليوم متوقف');
+        return;
+    }
+    if (!('Notification' in window)) {
+        localStorage.setItem(DAILY_VERSE_NOTIFICATION_ENABLED_KEY, 'false');
+        updateDailyVerseNotificationUI();
+        showToast('متصفحك لا يدعم الإشعارات', 3000);
+        return;
+    }
+    const granted = await Notifier.requestPermission();
+    if (!granted) {
+        localStorage.setItem(DAILY_VERSE_NOTIFICATION_ENABLED_KEY, 'false');
+        updateDailyVerseNotificationUI();
+        updateNotifyStatusUI();
+        showToast('لازم تسمح بالإشعارات عشان آية اليوم توصلك', 3500);
+        return;
+    }
+    localStorage.setItem(DAILY_VERSE_NOTIFICATION_ENABLED_KEY, 'true');
+    await Notifier.init();
+    const count = await Notifier.scheduleDailyVerseNotification();
+    updateDailyVerseNotificationUI();
+    updateNotifyStatusUI();
+    showToast(count ? 'إشعار آية اليوم شغال ✅' : 'إشعار آية اليوم شغال، وبيتجدول دلوقتي');
+}
+
+async function changeDailyVerseNotificationTime(value) {
+    const time = normalizeDailyVerseNotificationTime(value);
+    localStorage.setItem(DAILY_VERSE_NOTIFICATION_TIME_KEY, time);
+    const settings = getDailyVerseNotificationSettings();
+    if (settings.enabled && 'Notification' in window && Notification.permission === 'granted') {
+        await Notifier.init();
+        await Notifier.scheduleDailyVerseNotification();
+    }
+    updateDailyVerseNotificationUI();
+    updateNotifyStatusUI();
+    showToast('معاد إشعار آية اليوم بقى ' + time);
+}
+
 // ╔══════════════════════════════════════════════════════════════╗
 // ║          🔔 نظام الإشعارات المحلية (بدون Firebase)          ║
 // ╚══════════════════════════════════════════════════════════════╝
 
 const Notifier = {
     sw: null,   // Service Worker registration
+    _timers: {},
 
     // ── تهيئة النظام ──────────────────────────────────────────
     async init() {
@@ -3299,6 +3409,8 @@ const Notifier = {
 
     // ── جدولة إشعار ────────────────────────────────────────────
     async schedule(id, title, body, fireAt, opts = {}) {
+        if (!Number.isFinite(fireAt) || fireAt <= Date.now()) return false;
+        if (this._timers[id]) { clearTimeout(this._timers[id]); delete this._timers[id]; }
         if (!this.sw) { try { this.sw = await navigator.serviceWorker.ready; } catch (e) { } }
         const alarm = {
             id, title, body, fireAt,
@@ -3317,7 +3429,7 @@ const Notifier = {
         } catch (e) { }
         // Scheduled notification (Notification Triggers): fires at fireAt
         // even while the app is closed, on devices/browsers that support it.
-        if ('showTrigger' in Notification.prototype && typeof TimestampTrigger !== 'undefined') {
+        if (this.sw && 'showTrigger' in Notification.prototype && typeof TimestampTrigger !== 'undefined') {
             try {
                 const existing = await this.sw.getNotifications({ tag: id, includeTriggered: true });
                 existing.forEach(n => n.close());
@@ -3332,8 +3444,9 @@ const Notifier = {
         this.sw?.active?.postMessage({ type: 'SCHEDULE_ALARM', payload: alarm });
         // Also use setTimeout as fallback (works while app is open)
         const delay = fireAt - Date.now();
-        if (delay > 0 && delay < 8 * 60 * 60 * 1000) {
-            setTimeout(() => {
+        if (delay > 0 && delay <= 48 * 60 * 60 * 1000) {
+            this._timers[id] = setTimeout(() => {
+                delete this._timers[id];
                 this.showNow('تطبيق النور — ' + title, body, { ...opts, tag: id });
             }, delay);
         }
@@ -3357,6 +3470,7 @@ const Notifier = {
 
     // ── إلغاء إشعار ────────────────────────────────────────────
     async cancel(id) {
+        if (this._timers[id]) { clearTimeout(this._timers[id]); delete this._timers[id]; }
         try {
             const saved = JSON.parse(localStorage.getItem('scheduled_alarms') || '[]')
                 .filter(a => a.id !== id);
@@ -3436,6 +3550,40 @@ const Notifier = {
         return scheduled;
     },
 
+
+    // ── إشعار آية اليوم ───────────────────────────────────────
+    async cancelDailyVerseNotifications() {
+        await this.cancel('daily_verse');
+        await this.cancel('daily_verse_tomorrow');
+    },
+
+    async scheduleDailyVerseNotification(now = new Date()) {
+        await this.cancelDailyVerseNotifications();
+        const settings = getDailyVerseNotificationSettings();
+        if (!settings.enabled) return 0;
+        if (!('Notification' in window) || Notification.permission !== 'granted') return 0;
+        const [hour, minute] = settings.time.split(':').map(Number);
+        let scheduled = 0;
+        // Queue the rest of today (if the chosen time is still ahead)
+        // and tomorrow, each with that day's own verse.
+        for (const offset of [0, 1]) {
+            const fireDate = new Date(now);
+            fireDate.setDate(fireDate.getDate() + offset);
+            fireDate.setHours(hour, minute, 0, 0);
+            if (fireDate.getTime() <= now.getTime()) continue;
+            const verse = getDailyVerseForDate(fireDate);
+            const ok = await this.schedule(
+                offset === 0 ? 'daily_verse' : 'daily_verse_tomorrow',
+                '📖 آية اليوم',
+                '﴿ ' + verse.t + ' ﴾ [' + verse.r + ']',
+                fireDate.getTime(),
+                { url: './#home' }
+            );
+            if (ok) scheduled++;
+        }
+        return scheduled;
+    },
+
     // ── جدولة أذكار الصباح والمساء ─────────────────────────────
     async scheduleDailyReminders() {
         if (Notification.permission !== 'granted') return 0;
@@ -3480,6 +3628,7 @@ const Notifier = {
     async scheduleAll() {
         const a = await this.schedulePrayerNotifications();
         const b = await this.scheduleDailyReminders();
+        const c = await this.scheduleDailyVerseNotification();
         // Queue tomorrow's fixed-clock reminders too. Prayer alarms are
         // NOT copied +24h (that is off by a minute on many days); they are
         // scheduled from tomorrow's real fetched timings above.
@@ -3493,7 +3642,7 @@ const Notifier = {
                     { icon: x.icon, url: x.url, important: x.requireInteraction });
             }
         } catch (e) { }
-        return a + b;
+        return a + b + c;
     },
 };
 
@@ -3511,6 +3660,8 @@ async function initNotifier() {
                     { icon: a.icon, url: a.url, important: a.requireInteraction });
             }
         } catch (e) { }
+        await Notifier.scheduleDailyVerseNotification();
+        updateDailyVerseNotificationUI();
         // أعد الجدولة كل يوم عند فتح التطبيق
         const lastScheduled = localStorage.getItem('notif_scheduled_date');
         const today = new Date().toDateString();
@@ -4659,6 +4810,7 @@ const BACKUP_ALLOWED_KEYS = new Set([
     'adhan_voice', 'app_scroll_pos', 'audio_reciter', 'auto_next_surah',
     'azkar_progress', 'bookmark', 'bookmark_history', 'current_surah_view',
     'custom_adhan_data', 'custom_adhan_name', 'custom_azkar', 'custom_dhikr',
+    'daily_verse_notification_enabled', 'daily_verse_notification_time',
     'daily_dhikr', 'daily_dhikr_date', 'design_v8', 'dhikr_v2', 'font_size',
     'hijri_adj', 'khatma_mode_advanced', 'khatma_today_checks', 'last_active_page',
     'last_backup_at', 'last_reached_level', 'playback_speed', 'prayer_method',
@@ -4879,8 +5031,7 @@ function showAboutApp() {
 }
 
 // --- DAILY VERSE ---
-function initDailyVerse() {
-    const verses = [
+const DAILY_VERSES = [
         { t: "فَإِنَّ مَعَ ٱلْعُسْرِ يُسْرًا", r: "الشرح: 5" },
         { t: "لَا يُكَلِّفُ ٱللَّهُ نَفْسًا إِلَّا وُسْعَهَا", r: "البقرة: 286" },
         { t: "وَإِذَا سَأَلَكَ عِبَادِى عَنِّى فَإِنِّى قَرِيبٌ", r: "البقرة: 186" },
@@ -4912,11 +5063,16 @@ function initDailyVerse() {
         { t: "وَمَن يَتَوَكَّلْ عَلَى ٱللَّهِ فَهُوَ حَسْبُهُۥٓ", r: "الطلاق: 3" },
         { t: "وَلَسَوْفَ يُعْطِيكَ رَبُّكَ فَتَرْضَىٰٓ", r: "الضحى: 5" }
     ];
+
+function getDailyVerseForDate(date = new Date()) {
     // Count whole local calendar days from a fixed epoch so the verse
     // advances by one every day, including across month/year boundaries.
-    const now = new Date();
-    const localDayNumber = Math.floor(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86400000);
-    const v = verses[((localDayNumber % verses.length) + verses.length) % verses.length];
+    const localDayNumber = Math.floor(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000);
+    return DAILY_VERSES[((localDayNumber % DAILY_VERSES.length) + DAILY_VERSES.length) % DAILY_VERSES.length];
+}
+
+function initDailyVerse() {
+    const v = getDailyVerseForDate();
     
     const textEl = document.getElementById('daily-verse-text-home');
     const refEl = document.getElementById('daily-verse-ref-home');

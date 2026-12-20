@@ -3324,3 +3324,6 @@ button.secondary{color:var(--text-main);-webkit-text-fill-color:var(--text-main)
 .azkar-card-action{width:34px;height:34px;margin:0;padding:0;background:rgba(212,175,55,.15);border:1px solid var(--primary);border-radius:10px;color:var(--primary);-webkit-text-fill-color:currentColor;display:flex;align-items:center;justify-content:center;cursor:pointer;transition:.3s;box-sizing:border-box}
 .azkar-card-action i{font-size:.9rem;line-height:1;pointer-events:none}
 .azkar-card-action:active{transform:scale(.94)}
+
+.daily-verse-time-input{width:100%;min-height:48px;border-radius:14px;padding:10px 12px;font-family:'Cairo',sans-serif;font-size:1rem;background:var(--bg-card);color:var(--text-main);border:1px solid var(--card-border);box-sizing:border-box}
+.daily-verse-time-input:disabled{opacity:.55;cursor:not-allowed}
