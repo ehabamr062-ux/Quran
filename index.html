@@ -3,23 +3,20 @@
 
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="description" content="تطبيق النور الشامل: قرآن، استماع، أذكار، مواقيت، قبلة">
     <title>تطبيق النور - الإصدار الذهبي</title>
     <meta name="theme-color" content="#1a1a1a">
 
     <link rel="manifest" href="manifest.json">
-    <link rel="apple-touch-icon" href="app_icon_1782665380376.png">
+    <link rel="apple-touch-icon" href="icon.png">
+    <link rel="icon" type="image/png" sizes="192x192" href="icon.png">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <link
         href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Cairo:wght@300;400;600;700&family=Tajawal:wght@300;400;500;700&display=swap"
         rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/moment.js/2.29.4/moment.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/moment-hijri/2.1.2/moment-hijri.min.js"></script>
-    <script src="https://html2canvas.hertzen.com/dist/html2canvas.min.js"></script>
     <!-- Google Analytics (gtag.js) -->
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-L8B0MLFPHF"></script>
     <script>
@@ -28,13 +25,13 @@
         gtag('js', new Date());
         gtag('config', 'G-L8B0MLFPHF');
     </script>
-    <link rel="stylesheet" href="style.css?v=5">
+    <link rel="stylesheet" href="style.css?v=6">
 </head>
 
 <body>
     <!-- Loader -->
     <div id="loader">
-        <img src="app_icon_1782665380376.png" alt="تطبيق النور" style="width: 120px; height: 120px; border-radius: 28px; margin-bottom: 25px; box-shadow: 0 10px 30px rgba(0,0,0,0.5);" class="loader-logo">
+        <img src="icon.png" alt="تطبيق النور" style="width: 120px; height: 120px; border-radius: 28px; margin-bottom: 25px; box-shadow: 0 10px 30px rgba(0,0,0,0.5);" class="loader-logo">
         <div class="spinner"></div>
     </div>
 
@@ -1163,6 +1160,41 @@
                             style="width:auto; transform:scale(1.5);">
                     </div>
 
+                    <label>طريقة حساب مواقيت الصلاة</label>
+                    <select id="prayer-method-select" onchange="changePrayerMethod(this.value)">
+                        <option value="5">الهيئة المصرية العامة للمساحة (مصر)</option>
+                        <option value="4">أم القرى (مكة المكرمة)</option>
+                        <option value="3">رابطة العالم الإسلامي</option>
+                        <option value="2">الجمعية الإسلامية لأمريكا الشمالية</option>
+                        <option value="1">جامعة العلوم الإسلامية (كراتشي)</option>
+                        <option value="8">الخليج</option>
+                        <option value="9">الكويت</option>
+                        <option value="10">قطر</option>
+                        <option value="11">سنغافورة</option>
+                        <option value="12">فرنسا</option>
+                        <option value="13">تركيا</option>
+                        <option value="14">روسيا</option>
+                        <option value="15">رصد الهلال العالمي</option>
+                        <option value="16">دبي</option>
+                        <option value="17">ماليزيا</option>
+                        <option value="18">تونس</option>
+                        <option value="19">الجزائر</option>
+                        <option value="20">إندونيسيا</option>
+                        <option value="21">المغرب</option>
+                        <option value="22">البرتغال</option>
+                        <option value="23">الأردن</option>
+                    </select>
+                    <label>مذهب حساب صلاة العصر</label>
+                    <select id="prayer-school-select" onchange="changePrayerSchool(this.value)">
+                        <option value="0">الشافعي والمالكي والحنبلي (الأغلب)</option>
+                        <option value="1">الحنفي</option>
+                    </select>
+                    <small style="display:block; color:var(--text-sec); margin:10px 0; line-height:1.7;">
+                        تنبيه صريح عن إشعارات الأذان: على الأجهزة التي تدعم الإشعارات المجدولة سيصلك التنبيه والتطبيق مغلق.
+                        وعلى باقي الأجهزة التنبيه المضمون يحتاج أن يكون التطبيق مفتوحاً أو مثبّتاً على الشاشة الرئيسية،
+                        لأن بعض المتصفحات والهواتف توقف التطبيق في الخلفية توفيراً للبطارية.
+                    </small>
+
                     <label>صوت الأذان (الموذن)</label>
                     <select id="adhan-voice-select" onchange="changeAdhanVoice(this.value)">
                         <option value="https://www.islamcan.com/audio/adhan/azan1.mp3">مكة المكرمة</option>
@@ -1552,8 +1584,7 @@
     <audio id="silent-audio" preload="none" loop src="data:audio/mp3;base64,//NExAAAAANIAAAAAExBTUUzLjEwMKqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq"></audio>
     <audio id="radio-player" preload="none"></audio>
 
-    <script src="quran_data.js?v=5" defer></script>
-    <script src="app.js?v=5" defer></script>
+    <script src="app.js?v=6" defer></script>
 </body>
 
 </html>

@@ -1,0 +1,9 @@
+# Keep old work files out of the published site (they stay in the repo).
+exclude:
+  - "*.py"
+  - "*.txt"
+  - "package.json"
+  - "package-lock.json"
+  - "main.js"
+  - "preload.js"
+  - "app_icon_1782665380376.png"

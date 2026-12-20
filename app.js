@@ -222,6 +222,33 @@ const islamicStoriesDB = {
     }
 };
 
+// --- LAZY LOADING (heavy libs/data only when their section is opened) ---
+const _scriptPromises = {};
+function loadScriptOnce(src) {
+    if (!_scriptPromises[src]) {
+        _scriptPromises[src] = new Promise((resolve, reject) => {
+            const el = document.createElement('script');
+            el.src = src;
+            el.onload = resolve;
+            el.onerror = () => { delete _scriptPromises[src]; reject(new Error('load failed: ' + src)); };
+            document.head.appendChild(el);
+        });
+    }
+    return _scriptPromises[src];
+}
+const ensureChart = () => (typeof Chart !== 'undefined')
+    ? Promise.resolve() : loadScriptOnce('https://cdn.jsdelivr.net/npm/chart.js');
+const ensureHtml2Canvas = () => (typeof html2canvas !== 'undefined')
+    ? Promise.resolve() : loadScriptOnce('https://html2canvas.hertzen.com/dist/html2canvas.min.js');
+const ensureMomentHijri = async () => {
+    if (typeof moment !== 'undefined' && moment.fn && moment.fn.iMonth) return;
+    await loadScriptOnce('https://cdnjs.cloudflare.com/ajax/libs/moment.js/2.29.4/moment.min.js');
+    await loadScriptOnce('https://cdnjs.cloudflare.com/ajax/libs/moment-hijri/2.1.2/moment-hijri.min.js');
+};
+// Full mushaf data (1.38MB) loads only when reading/searching/juz is opened.
+const ensureQuranData = () => (typeof QURAN_DATA !== 'undefined')
+    ? Promise.resolve() : loadScriptOnce('quran_data.js?v=6');
+
 // --- STATE ---
 const App = {
     dhikr: JSON.parse(localStorage.getItem('dhikr_v2')) || {},
@@ -237,6 +264,10 @@ const App = {
     countdownInterval: null,
     keepAliveInterval: null,
     hijriAdj: 0,
+    calcMethod: 5,
+    calcSchool: 0,
+    pendingSurah: null,
+    pendingAyah: null,
     imsakiyaDate: new Date(),
     imsakiyaHijriYear: null
 };
@@ -298,30 +329,35 @@ function initLists() {
     const lastViewed = localStorage.getItem('current_surah_view');
     const b = localStorage.getItem('bookmark');
 
+    // Remember where to open, but load the mushaf data only when the
+    // reading page is actually opened (keeps first load light).
     if (lastViewed && rSelect) {
         rSelect.value = lastViewed;
-        loadSurahText(lastViewed);
+        App.pendingSurah = lastViewed;
     } else if (b && rSelect) {
         try {
             const data = JSON.parse(b);
             if (typeof data === 'object') {
                 rSelect.value = data.surah;
-                loadSurahText(data.surah, data.ayah);
+                App.pendingSurah = data.surah;
+                App.pendingAyah = data.ayah;
             } else {
                 rSelect.value = b;
-                loadSurahText(b);
+                App.pendingSurah = b;
             }
         } catch (e) {
             rSelect.value = b;
-            loadSurahText(b);
+            App.pendingSurah = b;
         }
     } else if (rSelect) {
         rSelect.value = "1";
-        loadSurahText("1");
+        App.pendingSurah = "1";
     }
 }
 
 async function loadSurahText(num, scrollToAyah = null) {
+    App.pendingSurah = null; App.pendingAyah = null;
+    try { await ensureQuranData(); } catch (e) { /* fall back to API below */ }
     const sSelect = document.getElementById('surah-select-read');
     if (sSelect) sSelect.style.display = 'block';
     
@@ -659,11 +695,18 @@ function initApp() {
     // Load Hijri Adjustment
     App.hijriAdj = parseInt(localStorage.getItem('hijri_adj') || '0');
 
+    // Load prayer calculation method/school (Egypt + majority school by default)
+    App.calcMethod = parseInt(localStorage.getItem('prayer_method') || '5');
+    App.calcSchool = parseInt(localStorage.getItem('prayer_school') || '0');
+    const methodSel = document.getElementById('prayer-method-select');
+    if (methodSel) methodSel.value = String(App.calcMethod);
+    const schoolSel = document.getElementById('prayer-school-select');
+    if (schoolSel) schoolSel.value = String(App.calcSchool);
+
     // Load custom dhikr
     loadCustomDhikr();
     showCustomDhikrList();
 
-    setTimeout(initHijriCalendar, 1000);
     initStories();
     initHadith();
     initQuiz();
@@ -673,11 +716,9 @@ function initApp() {
     initRamadanCountdown();
     initPrayerTimes();
     initAzkar();
-    initImsakiya();
     initRamadanDuas();
     initWallpapers();
     renderNames();
-    loadDhikrStats();
     updateGamification();
     updateHomeDhikrCounter();
 
@@ -876,6 +917,9 @@ function navTo(id, pushHistory = true) {
 
     if (id === 'azkar') showAzkarCategories();
     if (id === 'imsakiya') loadImsakiya();
+    if (id === 'read' && App.pendingSurah) loadSurahText(App.pendingSurah, App.pendingAyah);
+    if (id === 'calendar') initHijriCalendar();
+    if (id === 'dhikr') loadDhikrStats();
     if (id === 'settings') {
         checkPromoVisibility();
         // showSettingsAnnouncement is disabled to prevent annoying interstitial countdowns
@@ -972,7 +1016,7 @@ async function fetchPrayers() {
     
     const lat = App.location ? App.location.lat : 30.0444;
     const lng = App.location ? App.location.lng : 31.2357;
-    const cacheKey = `prayers_${str}_${lat}_${lng}`;
+    const cacheKey = `prayers_${str}_${lat}_${lng}_${App.calcMethod}_${App.calcSchool}`;
 
     let cached = localStorage.getItem(cacheKey);
     
@@ -997,7 +1041,7 @@ async function fetchPrayers() {
     }
 
     try {
-        const res = await fetch(`https://api.aladhan.com/v1/timings/${str}?latitude=${lat}&longitude=${lng}&method=5&adjustment=${App.hijriAdj}`);
+        const res = await fetch(`https://api.aladhan.com/v1/timings/${str}?latitude=${lat}&longitude=${lng}&method=${App.calcMethod}&school=${App.calcSchool}&adjustment=${App.hijriAdj}`);
         const data = await res.json();
         if (data.code === 200 && data.data) {
             localStorage.setItem(cacheKey, JSON.stringify(data.data));
@@ -1155,8 +1199,8 @@ function startCountdown(timings) {
             const preEnabled = localStorage.getItem('pre_notify') !== 'false';
             if (preEnabled && Notification.permission === 'granted') {
                 new Notification(`تطبيق النور — اقترب وقت صلاة ${ar[next]} (بقي 15 دقيقة)`, {
-                    icon: 'app_icon_1782665380376.png',
-                    badge: 'app_icon_1782665380376.png'
+                    icon: 'icon-192.png',
+                    badge: 'icon-192.png'
                 });
             }
         }
@@ -1232,8 +1276,8 @@ function playAdhan(prayerKey, prayerName) {
         try {
             const notif = new Notification("تطبيق النور — حان وقت الصلاة", {
                 body: `حان الآن موعد صلاة ${prayerName}`,
-                icon: 'app_icon_1782665380376.png',
-                badge: 'app_icon_1782665380376.png',
+                icon: 'icon-192.png',
+                badge: 'icon-192.png',
                 requireInteraction: true
             });
             notif.onclick = function () { window.focus(); notif.close(); };
@@ -1616,8 +1660,8 @@ function clickZikr(idx, target) {
             if (Notification.permission === 'granted') {
                 new Notification('تطبيق النور — أحسنت! 🎉', {
                     body: 'تم إكمال الذكر بنجاح',
-                    icon: 'app_icon_1782665380376.png',
-                    badge: 'app_icon_1782665380376.png'
+                    icon: 'icon-192.png',
+                    badge: 'icon-192.png'
                 });
             }
         }
@@ -1748,7 +1792,8 @@ function incrementDhikr() {
     loadDhikrStats();
 }
 
-function loadDhikrStats() {
+async function loadDhikrStats() {
+    try { await ensureChart(); } catch (e) { return; }
     const type = document.getElementById('dhikr-type').value;
     const today = new Date().toDateString();
 
@@ -1974,8 +2019,8 @@ function showEncouragement() {
     if (Notification.permission === 'granted') {
         new Notification('تطبيق النور — تهانينا! 🎉', {
             body: message,
-            icon: 'app_icon_1782665380376.png',
-            badge: 'app_icon_1782665380376.png'
+            icon: 'icon-192.png',
+            badge: 'icon-192.png'
         });
     }
 }
@@ -2378,11 +2423,33 @@ const Notifier = {
         if (!this.sw) return;
         const alarm = {
             id, title, body, fireAt,
-            icon: opts.icon || 'app_icon_1782665380376.png',
-            badge: 'app_icon_1782665380376.png',
+            icon: opts.icon || 'icon-192.png',
+            badge: 'icon-192.png',
             url: opts.url || '/',
             requireInteraction: opts.important || false
         };
+        // Persist so future alarms are restored when the app reopens
+        // (the Service Worker's in-memory list dies with it).
+        try {
+            const saved = JSON.parse(localStorage.getItem('scheduled_alarms') || '[]')
+                .filter(a => a.id !== id && a.fireAt > Date.now());
+            saved.push(alarm);
+            localStorage.setItem('scheduled_alarms', JSON.stringify(saved));
+        } catch (e) { }
+        // Scheduled notification (Notification Triggers): fires at fireAt
+        // even while the app is closed, on devices/browsers that support it.
+        if ('showTrigger' in Notification.prototype && typeof TimestampTrigger !== 'undefined') {
+            try {
+                const existing = await this.sw.getNotifications({ tag: id, includeTriggered: true });
+                existing.forEach(n => n.close());
+                await this.sw.showNotification('تطبيق النور — ' + title, {
+                    body, icon: alarm.icon, badge: alarm.badge, tag: id,
+                    data: { url: alarm.url }, requireInteraction: alarm.requireInteraction,
+                    showTrigger: new TimestampTrigger(fireAt)
+                });
+                return; // OS/browser will fire it; no fallback timers needed
+            } catch (e) { console.warn('[Notifier] showTrigger failed, using fallback:', e); }
+        }
         this.sw.active?.postMessage({ type: 'SCHEDULE_ALARM', payload: alarm });
         // Also use setTimeout as fallback (works while app is open)
         const delay = fireAt - Date.now();
@@ -2390,7 +2457,7 @@ const Notifier = {
             setTimeout(() => {
                 if (Notification.permission === 'granted') {
                     navigator.serviceWorker.ready.then(sw =>
-                        sw.active?.postMessage({ type: 'SHOW_NOW', payload: { title: 'تطبيق النور — ' + title, body, icon: 'app_icon_1782665380376.png', badge: 'app_icon_1782665380376.png', ...opts } })
+                        sw.active?.postMessage({ type: 'SHOW_NOW', payload: { title: 'تطبيق النور — ' + title, body, icon: 'icon-192.png', badge: 'icon-192.png', ...opts } })
                     );
                 }
             }, delay);
@@ -2406,6 +2473,15 @@ const Notifier = {
 
     // ── إلغاء إشعار ────────────────────────────────────────────
     async cancel(id) {
+        try {
+            const saved = JSON.parse(localStorage.getItem('scheduled_alarms') || '[]')
+                .filter(a => a.id !== id);
+            localStorage.setItem('scheduled_alarms', JSON.stringify(saved));
+        } catch (e) { }
+        try {
+            const existing = await this.sw?.getNotifications({ tag: id, includeTriggered: true });
+            existing?.forEach(n => n.close());
+        } catch (e) { }
         this.sw?.active?.postMessage({ type: 'CANCEL_ALARM', payload: { id } });
     },
 
@@ -2517,6 +2593,16 @@ const Notifier = {
 async function initNotifier() {
     await Notifier.init();
     if (Notification.permission === 'granted') {
+        // Restore alarms that are still in the future (app was closed).
+        try {
+            const saved = JSON.parse(localStorage.getItem('scheduled_alarms') || '[]')
+                .filter(a => a.fireAt > Date.now());
+            localStorage.setItem('scheduled_alarms', JSON.stringify(saved));
+            for (const a of saved) {
+                await Notifier.schedule(a.id, a.title, a.body, a.fireAt,
+                    { icon: a.icon, url: a.url, important: a.requireInteraction });
+            }
+        } catch (e) { }
         // أعد الجدولة كل يوم عند فتح التطبيق
         const lastScheduled = localStorage.getItem('notif_scheduled_date');
         const today = new Date().toDateString();
@@ -2594,6 +2680,20 @@ function handleAdhanUpload(input) {
 
         reader.readAsDataURL(file);
     }
+}
+
+function changePrayerMethod(val) {
+    App.calcMethod = parseInt(val);
+    localStorage.setItem('prayer_method', App.calcMethod);
+    localStorage.removeItem('notif_scheduled_date'); // reschedule adhan alerts
+    fetchPrayers();
+}
+
+function changePrayerSchool(val) {
+    App.calcSchool = parseInt(val);
+    localStorage.setItem('prayer_school', App.calcSchool);
+    localStorage.removeItem('notif_scheduled_date'); // reschedule adhan alerts
+    fetchPrayers();
 }
 
 function changeHijriAdjustment(val) {
@@ -2991,6 +3091,7 @@ async function searchQuranText(query) {
 
     try {
         let data;
+        try { await ensureQuranData(); } catch (e) { /* fall back to API below */ }
         if (typeof QURAN_DATA !== 'undefined') {
             data = searchQuranTextOffline(query);
         } else {
@@ -3111,8 +3212,17 @@ async function showAyahTafseer(surahNum, ayahNum) {
         loader.innerHTML = '<div class="spinner"></div>';
         document.body.appendChild(loader);
 
-        const res = await fetch(`https://api.alquran.cloud/v1/ayah/${surahNum}:${ayahNum}/ar.muyassar`);
-        const data = await res.json();
+        const tafseerKey = `tafseer_ayah_${surahNum}_${ayahNum}`;
+        let data = null;
+        const cachedTafseer = localStorage.getItem(tafseerKey);
+        if (cachedTafseer) {
+            data = JSON.parse(cachedTafseer);
+        } else {
+            const res = await fetch(`https://api.alquran.cloud/v1/ayah/${surahNum}:${ayahNum}/ar.muyassar`);
+            data = await res.json();
+            try { localStorage.setItem(tafseerKey, JSON.stringify(data)); }
+            catch (e) { console.warn("Storage full, skipping tafseer cache"); }
+        }
 
         const loaderEl = document.getElementById(loaderId);
         if (loaderEl) loaderEl.remove();
@@ -3371,7 +3481,7 @@ function clearBookmarkHistory() {
 // --- BACKUP & RESTORE ---
 function backupData() {
     const data = {};
-    const keys = ['bookmark', 'bookmark_history', 'dhikr_v2', 'custom_dhikr', 'azkar_progress', 'user_location', 'theme', 'font_size', 'sound_enabled', 'pre_notify', 'wakelock_enabled', 'adhan_voice', 'hijri_adj', 'custom_azkar'];
+    const keys = ['bookmark', 'bookmark_history', 'dhikr_v2', 'custom_dhikr', 'azkar_progress', 'user_location', 'theme', 'font_size', 'sound_enabled', 'pre_notify', 'wakelock_enabled', 'adhan_voice', 'hijri_adj', 'custom_azkar', 'prayer_method', 'prayer_school'];
 
     keys.forEach(k => {
         const v = localStorage.getItem(k);
@@ -3772,6 +3882,7 @@ async function loadJuzText(juzNum) {
 
     try {
         let ayahs;
+        try { await ensureQuranData(); } catch (e) { /* fall back to API below */ }
         if (typeof QURAN_DATA !== 'undefined') {
             ayahs = getJuzAyahsOffline(juzNum);
         } else {
@@ -3858,6 +3969,7 @@ async function initImsakiya() {
 
     if (!App.imsakiyaHijriYear || isNaN(App.imsakiyaHijriYear)) {
         try {
+            await ensureMomentHijri();
             // Get current Hijri year using moment-hijri
             const now = moment().add(App.hijriAdj, 'days');
             const parsedYear = parseInt(now.format('iYYYY'));
@@ -3879,7 +3991,7 @@ async function initImsakiya() {
     const lng = App.location.lng || 31.2357;
     const method = App.calcMethod || 5;
 
-    const apiUrl = `https://api.aladhan.com/v1/hijriCalendar/${App.imsakiyaHijriYear}/9?latitude=${lat}&longitude=${lng}&method=${method}`;
+    const apiUrl = `https://api.aladhan.com/v1/hijriCalendar/${App.imsakiyaHijriYear}/9?latitude=${lat}&longitude=${lng}&method=${method}&school=${App.calcSchool || 0}`;
     console.log("Fetching Imsakiya from URL:", apiUrl);
 
     try {
@@ -4064,7 +4176,8 @@ function toggleAyahLoop() {
     }
 }
 
-function downloadImsakiyaImage() {
+async function downloadImsakiyaImage() {
+    try { await ensureHtml2Canvas(); } catch (e) { alert("تعذر تحميل مكتبة حفظ الصورة، تأكد من الإنترنت"); return; }
     const element = document.querySelector('#p-imsakiya .card');
     if (!element) return;
     const btn = element.querySelector('button[onclick="downloadImsakiyaImage()"]');
@@ -4235,9 +4348,10 @@ function viewWallpaper(url, title) {
 }
 
 // --- HIJRI CALENDAR ---
-function convertGregToHijri(dateStr) {
+async function convertGregToHijri(dateStr) {
     if (!dateStr) return;
     const date = new Date(dateStr);
+    try { await ensureMomentHijri(); } catch (e) { /* handled below */ }
     if (typeof moment !== 'undefined') {
         const m = moment(date);
         const h = m.format('iD iMMMM iYYYY');
@@ -4247,7 +4361,8 @@ function convertGregToHijri(dateStr) {
     }
 }
 
-function initHijriCalendar() {
+async function initHijriCalendar() {
+    try { await ensureMomentHijri(); } catch (e) { return; }
     if (typeof moment === 'undefined' || typeof moment.fn.iMonth === 'undefined') return;
 
     const now = moment().add(App.hijriAdj, 'days');
@@ -4976,6 +5091,7 @@ function showLevelCongratulation(levelTitle, levelIcon) {
             btn.disabled = true;
             btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> جاري توليد الصورة...';
 
+            try { await ensureHtml2Canvas(); } catch (e) { /* handled below */ }
             if (typeof html2canvas === 'undefined') {
                 showToast("⚠️ ميزة الحفظ تحتاج اتصالاً بالإنترنت لتحميل ملف المكتبة. يرجى تصوير الشاشة مؤقتاً 📸", 5000);
                 btn.disabled = false;

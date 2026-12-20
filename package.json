@@ -24,7 +24,7 @@
       "target": [
         "nsis"
       ],
-      "icon": "app_icon_1782665380376.png"
+      "icon": "icon.png"
     },
     "nsis": {
       "oneClick": true,
@@ -34,10 +34,17 @@
       "shortcutName": "QuranApp"
     },
     "files": [
-      "**/*",
-      "!dist",
-      "!node_modules/electron",
-      "!node_modules/electron-builder"
+      "index.html",
+      "app.js",
+      "style.css",
+      "quran_data.js",
+      "manifest.json",
+      "service-worker.js",
+      "firebase-messaging-sw.js",
+      "main.js",
+      "preload.js",
+      "icon.png"
+
     ]
   }
 }
