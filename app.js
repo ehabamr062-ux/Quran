@@ -342,7 +342,7 @@ const ensureHtml2Canvas = () => (typeof html2canvas !== 'undefined')
     ? Promise.resolve() : loadScriptOnce('https://html2canvas.hertzen.com/dist/html2canvas.min.js');
 // Full mushaf data (1.38MB) loads only when reading/searching/juz is opened.
 const ensureQuranData = () => (typeof QURAN_DATA !== 'undefined')
-    ? Promise.resolve() : loadScriptOnce('quran_data.js?v=33');
+    ? Promise.resolve() : loadScriptOnce('quran_data.js?v=34');
 
 // --- ALADHAN API: prayer times, Hijri dates, occasions, imsakiya ---
 // One explicit calendar method everywhere (Umm al-Qura, UAQ) so the home
@@ -7177,37 +7177,139 @@ window.navTo = function (pageId, pushHistory = true) {
     }
 };
 
-// Quran Live Radio
+// Quran Live Radio (with automatic reconnect if the connection drops)
 let currentRadioBtn = null;
-function toggleLiveRadio(url, title, desc, btnEl) {
-    const player = document.getElementById('radio-player');
-    const playBtn = document.getElementById('radio-play-btn');
-    const titleEl = document.getElementById('radio-title');
-    const descEl = document.getElementById('radio-desc');
+let currentRadio = null; // { url, title, desc }
+let radioWantPlaying = false;
+let radioReconnectTimer = null;
+let radioStallTimer = null;
+let radioReconnectAttempts = 0;
+let radioListenersAttached = false;
 
-    if (player.src === url && !player.paused) {
-        player.pause();
-        if (btnEl) btnEl.querySelector('i').className = 'fas fa-headphones';
-        playBtn.querySelector('i').className = 'fas fa-play';
-    } else {
-        if (currentRadioBtn && currentRadioBtn !== playBtn) {
-            currentRadioBtn.querySelector('i').className = 'fas fa-headphones';
-        }
-        currentRadioBtn = btnEl;
+function radioEls() {
+    return {
+        player: document.getElementById('radio-player'),
+        playBtn: document.getElementById('radio-play-btn'),
+        titleEl: document.getElementById('radio-title'),
+        descEl: document.getElementById('radio-desc')
+    };
+}
 
-        titleEl.innerText = title;
-        descEl.innerText = desc;
-
-        player.src = url;
-        player.play().catch(e => {
-            showToast("حدث خطأ في التشغيل، تأكد من اتصال الإنترنت");
-        });
-
-        if (btnEl) btnEl.querySelector('i').className = 'fas fa-pause';
-        playBtn.querySelector('i').className = 'fas fa-pause';
-
-        playBtn.onclick = function () { toggleLiveRadio(url, title, desc, playBtn); };
+function radioSetIcons(playing) {
+    const { playBtn } = radioEls();
+    if (currentRadioBtn && currentRadioBtn !== playBtn) {
+        const icon = currentRadioBtn.querySelector('i');
+        if (icon) icon.className = playing ? 'fas fa-pause' : 'fas fa-headphones';
     }
+    if (playBtn) {
+        const icon = playBtn.querySelector('i');
+        if (icon) icon.className = playing ? 'fas fa-pause' : 'fas fa-play';
+    }
+}
+
+function radioClearTimers() {
+    if (radioReconnectTimer) { clearTimeout(radioReconnectTimer); radioReconnectTimer = null; }
+    if (radioStallTimer) { clearTimeout(radioStallTimer); radioStallTimer = null; }
+}
+
+function radioScheduleReconnect() {
+    if (!radioWantPlaying || !currentRadio || radioReconnectTimer) return;
+    const { descEl } = radioEls();
+    if (descEl) descEl.innerText = 'انقطع الاتصال… جارٍ إعادة الاتصال تلقائياً';
+    const delays = [2000, 5000, 10000, 15000, 30000];
+    const delay = delays[Math.min(radioReconnectAttempts, delays.length - 1)];
+    radioReconnectAttempts++;
+    radioReconnectTimer = setTimeout(() => {
+        radioReconnectTimer = null;
+        radioReconnectNow();
+    }, delay);
+}
+
+function radioReconnectNow() {
+    if (!radioWantPlaying || !currentRadio) return;
+    const { player } = radioEls();
+    if (!player) return;
+    radioClearTimers();
+    try {
+        player.pause();
+        player.removeAttribute('src');
+        player.load();
+    } catch (e) { /* ignore */ }
+    player.src = currentRadio.url;
+    player.play().catch(e => {
+        if (e && e.name === 'AbortError') return; // interrupted by a newer action
+        radioScheduleReconnect();
+    });
+}
+
+function radioAttachListeners(player) {
+    if (radioListenersAttached || !player) return;
+    radioListenersAttached = true;
+    player.addEventListener('playing', () => {
+        radioReconnectAttempts = 0;
+        radioClearTimers();
+        const { descEl } = radioEls();
+        if (descEl && currentRadio) descEl.innerText = currentRadio.desc;
+        if (radioWantPlaying) radioSetIcons(true);
+    });
+    player.addEventListener('error', () => { radioScheduleReconnect(); });
+    player.addEventListener('ended', () => { radioScheduleReconnect(); });
+    const onStall = () => {
+        if (!radioWantPlaying || radioStallTimer) return;
+        radioStallTimer = setTimeout(() => {
+            radioStallTimer = null;
+            if (radioWantPlaying && player.readyState < 3) radioScheduleReconnect();
+        }, 15000);
+    };
+    player.addEventListener('waiting', onStall);
+    player.addEventListener('stalled', onStall);
+    window.addEventListener('online', () => {
+        if (radioWantPlaying && currentRadio && (player.paused || player.error || player.readyState < 3)) {
+            radioReconnectAttempts = 0;
+            radioReconnectNow();
+        }
+    });
+}
+
+function toggleLiveRadio(url, title, desc, btnEl) {
+    const { player, playBtn, titleEl, descEl } = radioEls();
+    if (!player) return;
+    radioAttachListeners(player);
+
+    const sameStation = currentRadio && currentRadio.url === url;
+    if (sameStation && radioWantPlaying) {
+        // Intentional pause: stop reconnecting.
+        radioWantPlaying = false;
+        radioClearTimers();
+        player.pause();
+        if (descEl) descEl.innerText = desc;
+        radioSetIcons(false);
+        return;
+    }
+
+    if (currentRadioBtn && currentRadioBtn !== playBtn && currentRadioBtn !== btnEl) {
+        const icon = currentRadioBtn.querySelector('i');
+        if (icon) icon.className = 'fas fa-headphones';
+    }
+    if (btnEl && btnEl !== playBtn) currentRadioBtn = btnEl;
+
+    currentRadio = { url, title, desc };
+    radioWantPlaying = true;
+    radioReconnectAttempts = 0;
+    radioClearTimers();
+
+    if (titleEl) titleEl.innerText = title;
+    if (descEl) descEl.innerText = desc;
+
+    player.src = url;
+    player.play().catch(e => {
+        if (e && e.name === 'AbortError') return;
+        showToast("حدث خطأ في التشغيل، تأكد من اتصال الإنترنت");
+        radioScheduleReconnect();
+    });
+
+    radioSetIcons(true);
+    if (playBtn) playBtn.onclick = function () { toggleLiveRadio(url, title, desc, playBtn); };
 }
 
 // Greeting Cards
