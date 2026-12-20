@@ -1,0 +1,15 @@
+rules_version = '2';
+
+// Prayer-push device documents contain FCM tokens and rounded locations.
+// Browsers never read or write them directly: authenticated callable Cloud
+// Functions validate input and use the Admin SDK, which bypasses rules.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /prayerPushDevices/{uid} {
+      allow read, write: if false;
+    }
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

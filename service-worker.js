@@ -1,9 +1,21 @@
 // Bump this version (and the ?v= numbers in index.html) with every release,
 // otherwise users keep getting the old cached copy.
-const CACHE_NAME = 'al-noor-cache-v60';
+const CACHE_NAME = 'al-noor-cache-v65';
 // Downloaded surah audio survives app updates in its own cache; it is
 // only ever filled by the user's explicit download button.
 const AUDIO_CACHE = 'al-noor-audio-v1';
+// Built-in adhan voices saved on the device survive app updates, so the
+// adhan plays with no internet after the first online open.
+const ADHAN_CACHE = 'al-noor-adhan-v1';
+const ADHAN_URLS = new Set([
+    'https://www.islamcan.com/audio/adhan/azan1.mp3',
+    'https://www.islamcan.com/audio/adhan/azan2.mp3',
+    'https://www.islamcan.com/audio/adhan/azan3.mp3',
+    'https://www.islamcan.com/audio/adhan/azan4.mp3',
+    'https://archive.org/download/Athan_Mawsoa_mp3/076-3.mp3',
+    'https://archive.org/download/Athan_Mawsoa_mp3/026.mp3'
+]);
+const DEFAULT_ADHAN_URL = 'https://www.islamcan.com/audio/adhan/azan1.mp3';
 // Tafseer cache survives app updates: a surah/ayah tafseer fetched once
 // stays available offline afterwards.
 const TAFSEER_CACHE = 'al-noor-tafseer-v1';
@@ -18,6 +30,8 @@ const ASSETS = [
     './',
     './index.html',
     './style.css',
+    './firebase-config.js',
+    './firebase-push.js',
     './app.js',
     './manifest.json',
     './icon.svg',
@@ -64,7 +78,7 @@ self.addEventListener('activate', event => {
         caches.keys().then(keys => {
             return Promise.all(
                 keys.map(key => {
-                    if (key !== CACHE_NAME && key !== TAFSEER_CACHE && key !== RUNTIME_CACHE && key !== ALARM_CACHE && key !== AUDIO_CACHE) {
+                    if (key !== CACHE_NAME && key !== TAFSEER_CACHE && key !== RUNTIME_CACHE && key !== ALARM_CACHE && key !== AUDIO_CACHE && key !== ADHAN_CACHE) {
                         console.log('[Service Worker] Removing old cache:', key);
                         return caches.delete(key);
                     }
@@ -88,6 +102,11 @@ self.addEventListener('fetch', event => {
     if (event.request.method !== 'GET') return;
 
     const url = new URL(event.request.url);
+    const canonicalAdhan = url.origin + url.pathname;
+    if (ADHAN_URLS.has(canonicalAdhan)) {
+        event.respondWith(serveAdhanAudio(event.request, canonicalAdhan));
+        return;
+    }
     if (isLiveAudio(url, event.request)) {
         // A surah the user downloaded for offline plays from the audio
         // cache (with range support for seeking); anything else streams
@@ -130,6 +149,7 @@ self.addEventListener('fetch', event => {
                     const cacheableHost = [
                         'fonts.googleapis.com', 'fonts.gstatic.com',
                         'cdnjs.cloudflare.com', 'cdn.jsdelivr.net',
+                        'www.gstatic.com',
                         'api.aladhan.com', 'api.alquran.cloud',
                         'mihrab-api.elghamri.se'
                     ].includes(url.hostname);
@@ -158,6 +178,8 @@ self.addEventListener('fetch', event => {
         url.pathname.endsWith('/') ||
         url.pathname.endsWith('/index.html') ||
         url.pathname.endsWith('/app.js') ||
+        url.pathname.endsWith('/firebase-config.js') ||
+        url.pathname.endsWith('/firebase-push.js') ||
         url.pathname.endsWith('/style.css')
     ) {
         event.respondWith(
@@ -247,7 +269,15 @@ function safeNotificationUrl(raw) {
         const scope = new URL(self.registration.scope);
         if (url.origin !== scope.origin || !url.pathname.startsWith(scope.pathname)) return scope.href + '#home';
         const page = url.hash.replace('#', '');
+        const autoplayAdhan = url.searchParams.get('autoplay_adhan') === 'true';
+        const prayer = url.searchParams.get('prayer') || '';
         url.search = '';
+        if (autoplayAdhan) {
+            url.searchParams.set('autoplay_adhan', 'true');
+            if (['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'].includes(prayer)) {
+                url.searchParams.set('prayer', prayer);
+            }
+        }
         url.hash = ALLOWED_NOTIFICATION_PAGES.has(page) ? '#' + page : '#home';
         return url.href;
     } catch (e) {
@@ -346,6 +376,38 @@ self.addEventListener('periodicsync', event => {
 // scheduled notifications (showTrigger) and periodic sync above.
 setInterval(checkDueAlarms, 10000);
 
+// Firebase Cloud Messaging push: this same registration is passed to
+// getToken(), so FCM wakes this worker while the PWA is closed. A web
+// service worker cannot play the full adhan by itself; it shows a loud,
+// persistent prayer notification and tapping it opens the app with
+// autoplay_adhan=true so the saved adhan voice starts there.
+self.addEventListener('push', event => {
+    let payload = {};
+    try { payload = event.data ? event.data.json() : {}; } catch (e) { payload = {}; }
+    const data = (payload && payload.data) || {};
+    const notification = (payload && payload.notification) || {};
+    const kind = ['prayer', 'pre', 'test'].includes(data.kind) ? data.kind : 'prayer';
+    const prayerKey = ['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'].includes(data.prayerKey)
+        ? data.prayerKey : '';
+    const title = String(data.title || notification.title || 'تطبيق النور').slice(0, 120);
+    const body = String(data.body || notification.body || 'حان وقت الصلاة — حيّ على الصلاة').slice(0, 300);
+    const alarmId = String(data.alarmId || ('firebase_' + kind + '_' + prayerKey)).slice(0, 100);
+    const rawUrl = kind === 'prayer'
+        ? './?autoplay_adhan=true' + (prayerKey ? '&prayer=' + encodeURIComponent(prayerKey) : '') + '#home'
+        : (data.url || './#home');
+    const url = safeNotificationUrl(rawUrl);
+    event.waitUntil(self.registration.showNotification(title, {
+        body,
+        icon: 'icon.png',
+        badge: 'icon.png',
+        tag: alarmId,
+        renotify: true,
+        requireInteraction: kind === 'prayer',
+        vibrate: data.soundEnabled === 'false' ? undefined : [400, 200, 400, 200, 800],
+        data: { url, prayerKey, kind }
+    }));
+});
+
 // Notification Click Handler to open app
 self.addEventListener('notificationclick', event => {
     event.notification.close();
@@ -366,33 +428,71 @@ self.addEventListener('notificationclick', event => {
 });
 
 
-// Downloaded-surah playback: serve the stored file, honouring Range
-// requests so the player can seek inside a downloaded surah offline.
+// Serve a stored audio file, honouring Range requests so the player
+// can seek inside it offline. Opaque (no-CORS) copies are returned
+// whole; media elements accept a full 200 answer to a Range request.
+async function serveCachedAudio(cache, key, request) {
+    const cached = await cache.match(key, { ignoreSearch: true });
+    if (!cached) return null;
+    if (cached.type === 'opaque') return cached;
+    const range = request.headers.get('range');
+    if (!range) return cached;
+    const match = /^bytes=(\d*)-(\d*)$/.exec(range.trim());
+    if (!match) return cached;
+    const blob = await cached.clone().blob();
+    const total = blob.size;
+    let start = match[1] === '' ? Math.max(0, total - (parseInt(match[2], 10) || 0)) : parseInt(match[1], 10);
+    let end = match[1] === '' || match[2] === '' ? total - 1 : Math.min(parseInt(match[2], 10), total - 1);
+    if (!Number.isFinite(start) || start < 0 || start >= total || end < start) {
+        return new Response(null, { status: 416, headers: { 'Content-Range': `bytes */${total}` } });
+    }
+    return new Response(blob.slice(start, end + 1), {
+        status: 206,
+        headers: {
+            'Content-Type': cached.headers.get('Content-Type') || 'audio/mpeg',
+            'Content-Range': `bytes ${start}-${end}/${total}`,
+            'Content-Length': String(end - start + 1),
+            'Accept-Ranges': 'bytes'
+        }
+    });
+}
+
+// Built-in adhan: cache-first from the permanent adhan cache. On a
+// miss, download the whole file once, save it, then serve it; if the
+// download fails (offline, voice never saved), fall back to the saved
+// default voice so an adhan still sounds.
+async function serveAdhanAudio(request, canonicalUrl) {
+    const cache = await caches.open(ADHAN_CACHE);
+    const saved = await serveCachedAudio(cache, canonicalUrl, request);
+    if (saved) return saved;
+    try {
+        let response = null;
+        try {
+            response = await fetch(canonicalUrl, { mode: 'cors', cache: 'reload' });
+            if (!response.ok) response = null;
+        } catch (e) { response = null; }
+        if (!response) response = await fetch(canonicalUrl, { mode: 'no-cors', cache: 'reload' });
+        if (response.type !== 'opaque') {
+            const type = response.headers.get('Content-Type') || '';
+            if (!response.ok || !/(audio|octet-stream)/i.test(type)) throw new Error('not audio');
+        }
+        await cache.put(canonicalUrl, response.clone());
+        return (await serveCachedAudio(cache, canonicalUrl, request)) || response;
+    } catch (e) {
+        if (canonicalUrl !== DEFAULT_ADHAN_URL) {
+            const fallback = await serveCachedAudio(cache, DEFAULT_ADHAN_URL, request);
+            if (fallback) return fallback;
+        }
+        return new Response('', { status: 503 });
+    }
+}
+
+// Downloaded-surah playback: serve the stored file offline; anything
+// not downloaded streams from the network as before.
 async function serveDownloadedAudio(request) {
     try {
         const cache = await caches.open(AUDIO_CACHE);
-        const cached = await cache.match(request.url, { ignoreSearch: true });
-        if (!cached) return fetch(request);
-        const range = request.headers.get('range');
-        if (!range) return cached;
-        const match = /^bytes=(\d*)-(\d*)$/.exec(range.trim());
-        if (!match) return cached;
-        const blob = await cached.clone().blob();
-        const total = blob.size;
-        let start = match[1] === '' ? Math.max(0, total - (parseInt(match[2], 10) || 0)) : parseInt(match[1], 10);
-        let end = match[1] === '' || match[2] === '' ? total - 1 : Math.min(parseInt(match[2], 10), total - 1);
-        if (!Number.isFinite(start) || start < 0 || start >= total || end < start) {
-            return new Response(null, { status: 416, headers: { 'Content-Range': `bytes */${total}` } });
-        }
-        return new Response(blob.slice(start, end + 1), {
-            status: 206,
-            headers: {
-                'Content-Type': cached.headers.get('Content-Type') || 'audio/mpeg',
-                'Content-Range': `bytes ${start}-${end}/${total}`,
-                'Content-Length': String(end - start + 1),
-                'Accept-Ranges': 'bytes'
-            }
-        });
+        return (await serveCachedAudio(cache, request.url, request)) || fetch(request);
     } catch (e) {
         return fetch(request);
     }

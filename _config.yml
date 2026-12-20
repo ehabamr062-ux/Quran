@@ -14,4 +14,7 @@ exclude:
   - "main.js"
   - "preload.js"
   - "app_icon_1782665380376.png"
-  - "firebase-messaging-sw.js"
+  - "firebase.json"
+  - "FIREBASE_PUSH_SETUP.md"
+  - "firestore.rules"
+  - "functions"

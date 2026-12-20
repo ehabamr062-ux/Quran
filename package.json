@@ -43,6 +43,9 @@
     },
     "files": [
       "index.html",
+      "firebase-config.js",
+      "firebase-push.js",
+      "firebase-messaging-sw.js",
       "app.js",
       "style.css",
       "quran_data.js",

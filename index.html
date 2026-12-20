@@ -6,7 +6,7 @@
     <!-- Defence in depth: only the app's own code plus the pinned CDNs may
          run, and data may only go to the known Quran/prayer/map services.
          'unsafe-inline' is still required by the app's inline handlers. -->
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self' file:; script-src 'self' file: 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; style-src 'self' file: 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src 'self' file: data: https://fonts.gstatic.com https://cdnjs.cloudflare.com; img-src 'self' file: data: blob: https:; media-src 'self' file: data: blob: https:; connect-src 'self' file: https://api.aladhan.com https://api.alquran.cloud https://nominatim.openstreetmap.org https://mihrab-api.elghamri.se https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://*.mp3quran.net https://cdn.mp3quran.net https://www.islamcan.com https://archive.org https://*.qurango.net https://abacus.jasoncameron.dev; worker-src 'self' file: blob:; child-src blob:; manifest-src 'self' file:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self' file:; script-src 'self' file: 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://www.gstatic.com; style-src 'self' file: 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src 'self' file: data: https://fonts.gstatic.com https://cdnjs.cloudflare.com; img-src 'self' file: data: blob: https:; media-src 'self' file: data: blob: https:; connect-src 'self' file: https://api.aladhan.com https://api.alquran.cloud https://nominatim.openstreetmap.org https://mihrab-api.elghamri.se https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://www.gstatic.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://firebaseinstallations.googleapis.com https://fcmregistrations.googleapis.com https://firebase.googleapis.com https://*.cloudfunctions.net https://*.run.app https://*.mp3quran.net https://cdn.mp3quran.net https://www.islamcan.com https://archive.org https://*.qurango.net https://abacus.jasoncameron.dev; worker-src 'self' file: blob:; child-src blob:; manifest-src 'self' file:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'">
     <meta name="referrer" content="no-referrer">
     <script>
         // First visit: white daytime theme. A saved choice is applied before
@@ -59,7 +59,7 @@
             window.__deferredInstallPrompt = event;
         });
     </script>
-    <link rel="stylesheet" href="style.css?v=60">
+    <link rel="stylesheet" href="style.css?v=65">
 </head>
 
 <body>
@@ -209,14 +209,19 @@
             </div>
 
 
-            <!-- Reading statistics -->
+            <!-- Reading statistics (collapsible dropdown so home stays short) -->
             <div class="card reading-stats-card" id="reading-stats-card">
-                <div class="flex-between" style="align-items:center;">
-                    <h3 style="margin:0; font-size:1rem; color:var(--text-main);"><i class="fas fa-chart-line" style="color:var(--primary);"></i> إحصائيات قراءتك</h3>
+                <button type="button" id="reading-stats-toggle" class="khatma-dropdown-toggle"
+                    onclick="toggleReadingStatsDropdown()" aria-expanded="false" aria-controls="reading-stats-dropdown-body">
+                    <span class="khatma-dropdown-title"><i class="fas fa-chart-line" style="color:var(--primary);"></i> إحصائيات قراءتك</span>
                     <span id="reading-stats-streak" class="reading-stats-streak"></span>
+                    <span class="khatma-dropdown-hint" id="reading-stats-hint">اضغط للفتح</span>
+                    <i class="fas fa-chevron-down khatma-dropdown-chevron" aria-hidden="true"></i>
+                </button>
+                <div id="reading-stats-dropdown-body" class="khatma-dropdown-body" hidden>
+                    <div id="reading-stats-body" class="reading-stats-body">لسه بنجمع قراءتك… افتح المصحف واقرأ، وإحصائياتك هتظهر هنا.</div>
+                    <div id="reading-stats-week" class="reading-stats-week" aria-label="صفحات آخر سبعة أيام" hidden></div>
                 </div>
-                <div id="reading-stats-body" class="reading-stats-body">لسه بنجمع قراءتك… افتح المصحف واقرأ، وإحصائياتك هتظهر هنا.</div>
-                <div id="reading-stats-week" class="reading-stats-week" aria-label="صفحات آخر سبعة أيام" hidden></div>
             </div>
 
             <!-- Continue Reading -->
@@ -619,8 +624,9 @@
             <div id="quran-search-results" class="quran-search-results" style="display:none;"></div>
             <div id="surah-info-bar" style="display:none;"></div>
 
-            <!-- Tafseer offline download -->
-            <div class="tafseer-offline-card" id="tafseer-offline-card">
+            <!-- Tafseer offline download: hidden until the saved count is
+                 checked; stays hidden once all 114 surahs are downloaded -->
+            <div class="tafseer-offline-card" id="tafseer-offline-card" style="display:none;">
                 <div class="tafseer-offline-head">
                     <div>
                         <div class="tafseer-offline-title"><i class="fas fa-download"></i> التفسير الميسّر أوفلاين</div>
@@ -1700,6 +1706,21 @@
 
                     <p class="settings-audio-status" id="pre-notify-status" role="status"></p>
 
+                    <div class="settings-row settings-switch-row">
+                        <div>
+                            <div class="settings-row-title">أذان فايربيس والتطبيق مقفول</div>
+                            <small style="color:var(--text-sec)">إشعار الصلاة يوصلك من فايربيس حتى لو التطبيق مقفول، والدوس عليه يفتح التطبيق ويشغّل صوت الأذان المحفوظ</small>
+                        </div>
+                        <input type="checkbox" id="firebase-push-toggle" onchange="toggleFirebasePrayerPush()"
+                            style="width:auto; transform:scale(1.5);" aria-label="أذان فايربيس والتطبيق مقفول">
+                    </div>
+                    <p class="settings-audio-status" id="firebase-push-status" role="status"></p>
+                    <div class="settings-audio-actions settings-audio-actions-single">
+                        <button type="button" class="secondary settings-audio-btn" id="btn-test-firebase-push" onclick="testFirebasePrayerPush()">
+                            <i class="fas fa-paper-plane"></i> تجربة إشعار فايربيس
+                        </button>
+                    </div>
+
                     <div class="prayer-alerts-box">
                         <div class="settings-row-title">تنبيه مستقل لكل صلاة</div>
                         <small class="settings-audio-help">شغّل أو اقفل تنبيه كل صلاة لوحدها، واختار التنبيه قبلها بكام دقيقة. إقفال صلاة بيوقف تنبيهها وأذانها التلقائي.</small>
@@ -1785,9 +1806,9 @@
                         لو التاريخ الهجري عندك مختلف عن بلدك بيوم، ظبطه من هنا وسيتعدل في التقويم ومواقيت الصلاة.
                     </small>
                     <small style="display:block; color:var(--text-sec); margin:10px 0; line-height:1.7;">
-                        تنبيه صريح عن إشعارات الأذان: على الأجهزة التي تدعم الإشعارات المجدولة سيصلك التنبيه والتطبيق مغلق.
-                        وعلى باقي الأجهزة التنبيه المضمون يحتاج أن يكون التطبيق مفتوحاً أو مثبّتاً على الشاشة الرئيسية،
-                        لأن بعض المتصفحات والهواتف توقف التطبيق في الخلفية توفيراً للبطارية.
+                        تنبيه صريح عن إشعارات الأذان: لو فعّلت «أذان فايربيس والتطبيق مقفول» بعد إعداد مشروع فايربيس،
+                        إشعار الصلاة يوصل من السيرفر حتى لو التطبيق مقفول، والدوس عليه يفتح التطبيق ويشغّل صوت الأذان.
+                        من غير فايربيس، التنبيه المحلي المضمون يحتاج التطبيق مفتوحاً أو مثبّتاً، لأن بعض الهواتف توقفه في الخلفية توفيراً للبطارية.
                     </small>
 
                     </section>
@@ -1814,6 +1835,7 @@
                     </div>
                     <input type="file" id="custom-adhan-upload" accept="audio/*" style="display:none"
                         onchange="handleAdhanUpload(this)">
+                    <p class="settings-audio-status" id="adhan-offline-status" aria-live="polite">صوت الأذان بيتحفظ على الجهاز عشان يشتغل من غير نت بعد أول فتح بالنت.</p>
                     <p class="settings-audio-status" id="adhan-test-status" aria-live="polite"></p>
                     </section>
 
@@ -1906,7 +1928,7 @@
                         </button>
                     </div>
                     <p id="backup-meta-text" style="font-size:0.82rem; color:var(--text-sec); margin:12px 0 0; line-height:1.6;">لسه ما عملتش نسخة احتياطية.</p>
-                    <input type="file" id="restore-input" accept=".json" style="display:none"
+                    <input type="file" id="restore-input" accept=".json,.txt,application/json,text/plain" style="display:none"
                         onchange="restoreData(this)">
                 </div>
 
@@ -2243,7 +2265,9 @@
     <audio id="adhan-audio" preload="none"></audio>
     <audio id="silent-audio" preload="none" loop src="data:audio/mp3;base64,//NExAAAAANIAAAAAExBTUUzLjEwMKqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq"></audio>
 
-    <script src="app.js?v=60" defer></script>
+    <script src="firebase-config.js?v=65" defer></script>
+    <script src="firebase-push.js?v=65" defer></script>
+    <script src="app.js?v=65" defer></script>
 </body>
 
 </html>

@@ -685,6 +685,75 @@ function resolveAdhanSource(saved) {
     }
     return ADHAN_VOICE_URLS.has(saved) ? saved : DEFAULT_ADHAN_URL;
 }
+const ADHAN_OFFLINE_CACHE = 'al-noor-adhan-v1';
+const adhanCacheJobs = new Map();
+function setAdhanOfflineStatus(text) {
+    const el = document.getElementById('adhan-offline-status');
+    if (el) el.textContent = text;
+}
+async function cacheAdhanVoiceOffline(url) {
+    if (!ADHAN_VOICE_URLS.has(url) || !('caches' in window)) return false;
+    if (adhanCacheJobs.has(url)) return adhanCacheJobs.get(url);
+    const job = (async () => {
+        try {
+            const cache = await caches.open(ADHAN_OFFLINE_CACHE);
+            if (await cache.match(url, { ignoreSearch: true })) return true;
+            let response = null;
+            try {
+                response = await fetch(url, { mode: 'cors', cache: 'reload' });
+                if (!response.ok) response = null;
+            } catch (e) { response = null; }
+            if (!response) response = await fetch(url, { mode: 'no-cors', cache: 'reload' });
+            if (response.type !== 'opaque') {
+                const type = response.headers.get('Content-Type') || '';
+                if (!response.ok || !/(audio|octet-stream)/i.test(type)) return false;
+            }
+            await cache.put(url, response.clone());
+            return true;
+        } catch (e) {
+            return false;
+        } finally {
+            adhanCacheJobs.delete(url);
+        }
+    })();
+    adhanCacheJobs.set(url, job);
+    return job;
+}
+async function ensureAdhanOffline() {
+    const saved = localStorage.getItem('adhan_voice');
+    if (saved === 'custom' && isSafeCustomAdhanData(localStorage.getItem('custom_adhan_data'))) {
+        setAdhanOfflineStatus('ملف الأذان الخاص محفوظ على الجهاز وهيشتغل من غير نت ✅');
+        return true;
+    }
+    const selected = resolveAdhanSource(saved);
+    if (!('caches' in window)) {
+        setAdhanOfflineStatus('المتصفح ده لا يدعم حفظ صوت الأذان على الجهاز.');
+        return false;
+    }
+    try {
+        const cache = await caches.open(ADHAN_OFFLINE_CACHE);
+        const already = !!(await cache.match(selected, { ignoreSearch: true }));
+        if (already) {
+            setAdhanOfflineStatus('صوت الأذان المختار محفوظ على الجهاز وهيشتغل من غير نت ✅');
+            // Keep the default voice too, as the offline fallback.
+            if (selected !== DEFAULT_ADHAN_URL) cacheAdhanVoiceOffline(DEFAULT_ADHAN_URL);
+            return true;
+        }
+    } catch (e) { /* try downloading below */ }
+    if (!navigator.onLine) {
+        setAdhanOfflineStatus('صوت الأذان لسه ما اتحفظش على الجهاز. افتح التطبيق مرة بالنت عشان يتحفظ ويشتغل بعدها من غير نت.');
+        return false;
+    }
+    setAdhanOfflineStatus('بنحفظ صوت الأذان على الجهاز عشان يشتغل من غير نت...');
+    const [selectedSaved] = await Promise.all([
+        cacheAdhanVoiceOffline(selected),
+        selected === DEFAULT_ADHAN_URL ? Promise.resolve(true) : cacheAdhanVoiceOffline(DEFAULT_ADHAN_URL)
+    ]);
+    setAdhanOfflineStatus(selectedSaved
+        ? 'صوت الأذان المختار اتحفظ على الجهاز وهيشتغل من غير نت ✅'
+        : 'تعذر حفظ صوت الأذان دلوقتي. هنحاول تاني لما تفتح التطبيق بالنت.');
+    return selectedSaved;
+}
 const PLAYBACK_SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
 function normalizePlaybackSpeed(val) {
     const n = parseFloat(val);
@@ -1309,6 +1378,7 @@ function initApp() {
     adhanSelect.value = [...adhanSelect.options].some(o => o.value === savedAdhan) ? savedAdhan : 'https://www.islamcan.com/audio/adhan/azan1.mp3';
     if (adhanSelect.value !== savedAdhan) localStorage.setItem('adhan_voice', adhanSelect.value);
     updateCustomAdhanUi();
+    ensureAdhanOffline();
 
     // Load Hijri Adjustment
     App.hijriAdj = normalizeHijriAdjustment(localStorage.getItem('hijri_adj') || '0');
@@ -1616,6 +1686,27 @@ function getPrayerAlertSettings() {
 function isPrayerAlertEnabled(key) {
     return getPrayerAlertSettings()[key]?.enabled !== false;
 }
+// Settings consumed by firebase-push.js when registering this device for
+// server-sent prayer notifications while the PWA is closed.
+window.__alNoorPrayerPushSettings = function () {
+    return {
+        location: App.location || { lat: 30.0444, lng: 31.2357 },
+        method: App.calcMethod,
+        school: App.calcSchool,
+        hijriAdjustment: App.hijriAdj,
+        timezone: (App.prayerData && App.prayerData.meta && App.prayerData.meta.timezone)
+            || Intl.DateTimeFormat().resolvedOptions().timeZone
+            || 'Africa/Cairo',
+        preNotify: localStorage.getItem('pre_notify') !== 'false',
+        soundEnabled: localStorage.getItem('sound_enabled') !== 'false',
+        alertSettings: getPrayerAlertSettings()
+    };
+};
+function syncFirebasePrayerPushSoon() {
+    if (window.AlNoorFirebasePush && typeof window.AlNoorFirebasePush.syncSoon === 'function') {
+        window.AlNoorFirebasePush.syncSoon();
+    }
+}
 function renderPrayerAlertsUI() {
     const box = document.getElementById('prayer-alerts-list');
     if (!box) return;
@@ -1650,6 +1741,7 @@ async function changePrayerAlert(key) {
         await Notifier.schedulePrayerNotifications();
     }
     updatePreNotifyStatus();
+    syncFirebasePrayerPushSoon();
     showToast(settings[key].enabled
         ? 'تنبيه ' + PRAYER_NAMES_AR[key] + ' شغال' + (settings[key].preMinutes ? ' وقبلها بـ' + settings[key].preMinutes + ' دقيقة' : '')
         : 'تنبيه ' + PRAYER_NAMES_AR[key] + ' اتقفل لوحده');
@@ -2074,6 +2166,7 @@ function renderPrayers(data, tomorrowData = null) {
     if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
         Notifier.schedulePrayerNotifications();
     }
+    syncFirebasePrayerPushSoon();
     const gregDate = parseGregorianDateParts(data.date && data.date.gregorian) || new Date();
     const adjustedParts = adjustedHijriParts(gregDate);
     const hijriStr = adjustedParts
@@ -2346,7 +2439,7 @@ function playAdhan(prayerKey, prayerName, eventId) {
         if (promise && promise.catch) {
             promise.catch(e => {
                 if (!isRetry) {
-                    playWithFallback(player, 'https://www.islamcan.com/audio/adhan/azan2.mp3', true);
+                    playWithFallback(player, DEFAULT_ADHAN_URL, true);
                 } else if (player === silentAudio && standardPlayer) {
                     // Restore the silent track before moving the adhan.
                     finishAdhanPlayback(silentAudio);
@@ -3685,6 +3778,7 @@ function toggleSound() {
         && typeof Notifier !== 'undefined' && App.prayerData) {
         Notifier.schedulePrayerNotifications().then(() => updateNotifyStatusUI()).catch(() => {});
     }
+    syncFirebasePrayerPushSoon();
     showToast(soundEnabled ? 'صوت الأذان والاهتزاز مفعّل' : 'صوت الأذان والاهتزاز متوقف');
 }
 
@@ -3733,6 +3827,7 @@ async function togglePreNotify() {
         if (typeof Notifier !== 'undefined') await Notifier.cancelPrePrayerNotifications();
         updatePreNotifyStatus();
         updateNotifyStatusUI();
+        syncFirebasePrayerPushSoon();
         showToast('تنبيه قبل الصلاة متوقف واتلغت تنبيهات النهاردة وبكرة');
         return;
     }
@@ -3772,6 +3867,7 @@ async function togglePreNotify() {
     }
     updatePreNotifyStatus();
     updateNotifyStatusUI();
+    syncFirebasePrayerPushSoon();
     showToast('تنبيه قبل الصلاة مفعّل حسب دقائق كل صلاة اللي اخترتها');
 }
 
@@ -3984,6 +4080,7 @@ function changeAdhanVoice(url) {
     const status = document.getElementById('adhan-test-status');
     if (status) status.textContent = 'اتحفظ صوت الأذان. دوس اختبار عشان تسمعه.';
     updateCustomAdhanUi();
+    ensureAdhanOffline();
 }
 function removeCustomAdhan() {
     stopAdhanTest();
@@ -3996,6 +4093,7 @@ function removeCustomAdhan() {
     if (select) select.value = fallback;
     localStorage.setItem('adhan_voice', fallback);
     updateCustomAdhanUi();
+    ensureAdhanOffline();
     showToast('اتحذف ملف الأذان الخاص');
 }
 
@@ -4234,7 +4332,7 @@ async function changeDailyVerseNotificationTime(value) {
 }
 
 // ╔══════════════════════════════════════════════════════════════╗
-// ║          🔔 نظام الإشعارات المحلية (بدون Firebase)          ║
+// ║     🔔 نظام الإشعارات المحلية + فايربيس والتطبيق مقفول     ║
 // ╚══════════════════════════════════════════════════════════════╝
 
 const Notifier = {
@@ -4548,6 +4646,7 @@ const Notifier = {
 
 // تهيئة عند تحميل التطبيق
 async function initNotifier() {
+    if (window.AlNoorFirebasePush) window.AlNoorFirebasePush.updateUI();
     await Notifier.init();
     if (Notification.permission === 'granted') {
         // Restore alarms that are still in the future (app was closed).
@@ -4692,9 +4791,9 @@ function testAdhan() {
         showAppAlert('ملف الأذان الخاص مش موجود. ارفعه تاني أو اختار مؤذن من القائمة.');
         return;
     }
-    if (!playUrl.startsWith('data:')) {
-        playUrl += (playUrl.includes('?') ? '&' : '?') + 't=' + Date.now();
-    }
+    // No cache-busting query: the service worker serves the saved
+    // offline copy of this exact URL when there is no internet.
+    if (!playUrl.startsWith('data:')) ensureAdhanOffline();
     if (btn) btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> جاري التحميل...';
     if (status) status.textContent = 'بنجهز صوت الأذان...';
     adhanAudio.muted = false;
@@ -4711,7 +4810,7 @@ function testAdhan() {
         }).catch(e => {
             console.error("Play failed:", e);
             stopAdhanTest();
-            if (status) status.textContent = 'تعذر تشغيل صوت الأذان. تأكد من الإنترنت وجرّب تاني.';
+            if (status) status.textContent = 'تعذر تشغيل صوت الأذان. لو لسه ما اتحفظش على الجهاز، افتح التطبيق مرة بالنت وجرّب تاني.';
             showAppAlert("تعذر تشغيل هذا الصوت. قد يكون الرابط محجوباً أو الملف غير مدعوم.");
         });
     }
@@ -4721,7 +4820,7 @@ function testAdhan() {
     };
     adhanAudio.onerror = () => {
         stopAdhanTest();
-        if (status) status.textContent = 'تعذر تحميل صوت الأذان. تأكد من الإنترنت وجرّب تاني.';
+        if (status) status.textContent = 'تعذر تحميل صوت الأذان. لو لسه ما اتحفظش على الجهاز، افتح التطبيق مرة بالنت وجرّب تاني.';
     };
 }
 
@@ -5752,7 +5851,7 @@ const BACKUP_ALLOWED_KEYS = new Set([
     'fasting_tracker_v1', 'azkar_weekly_goal_v1', 'reading_challenge_v1', 'certificate_name_v1',
     'tafseer_offline_progress', 'last_active_page',
     'last_backup_at', 'last_reached_level', 'playback_speed', 'prayer_method',
-    'manual_city', 'prayer_alert_settings', 'prayer_school', 'pre_notify', 'quran_font_size', 'repeat_surah',
+    'manual_city', 'prayer_alert_settings', 'prayer_school', 'pre_notify', 'firebase_prayer_push_enabled', 'quran_font_size', 'repeat_surah',
     'sound_enabled', 'theme', 'total_dhikr', 'total_dhikr_count',
     'total_quiz_score', 'user_location', 'wakelock_enabled'
 ]);
@@ -5790,19 +5889,27 @@ function updateBackupMeta() {
         : 'لسه ما عملتش نسخة احتياطية. اعمل واحدة واحفظها في مكان آمن.';
 }
 
+function downloadBackupFile(name, blob) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+
+function markBackupDone() {
+    try { localStorage.setItem('last_backup_at', new Date().toISOString()); } catch (e) { }
+    updateBackupMeta();
+}
+
 function backupData() {
     try {
         const { payload, name, blob } = buildBackupFile();
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = name;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        setTimeout(() => URL.revokeObjectURL(url), 4000);
-        localStorage.setItem('last_backup_at', new Date().toISOString());
-        updateBackupMeta();
+        downloadBackupFile(name, blob);
+        markBackupDone();
         showToast('اتصدّرت النسخة الاحتياطية ✅ (' + payload.items.toLocaleString('ar-EG') + ' عنصر)', 3500);
     } catch (e) {
         showAppAlert('تعذر تصدير النسخة الاحتياطية. جرّب تاني.');
@@ -5810,20 +5917,41 @@ function backupData() {
 }
 
 async function shareBackup() {
+    let built;
     try {
-        const { name, blob } = buildBackupFile();
-        const file = new File([blob], name, { type: 'application/json' });
-        if (navigator.canShare && navigator.canShare({ files: [file] })) {
-            await navigator.share({ files: [file], title: 'نسخة تطبيق النور الاحتياطية' });
-            localStorage.setItem('last_backup_at', new Date().toISOString());
-            updateBackupMeta();
-            showToast('اتشاركت النسخة الاحتياطية ✅', 3000);
-        } else {
-            backupData();
-            showToast('المشاركة المباشرة مش متاحة هنا، نزّلت لك الملف بدلها.', 4000);
-        }
+        built = buildBackupFile();
     } catch (e) {
-        if (e && e.name === 'AbortError') return;
+        showAppAlert('تعذر تجهيز النسخة الاحتياطية. جرّب تاني.');
+        return;
+    }
+    const { name, blob } = built;
+    // Some phones/browsers accept sharing a .json file, others reject it
+    // (canShare true, then share() throws) or only accept plain text.
+    // Try JSON first, then the same content as .txt (restore accepts both),
+    // and if sharing still fails, download the file instead of dead-ending.
+    const attempts = [
+        new File([blob], name, { type: 'application/json' }),
+        new File([blob], name.replace(/\.json$/i, '.txt'), { type: 'text/plain' })
+    ];
+    if (navigator.share) {
+        for (const file of attempts) {
+            try {
+                if (navigator.canShare && !navigator.canShare({ files: [file] })) continue;
+                await navigator.share({ files: [file], title: 'نسخة تطبيق النور الاحتياطية' });
+                markBackupDone();
+                showToast('اتشاركت النسخة الاحتياطية ✅', 3000);
+                return;
+            } catch (e) {
+                if (e && e.name === 'AbortError') return; // user cancelled the share sheet
+                // otherwise fall through to the next format / download
+            }
+        }
+    }
+    try {
+        downloadBackupFile(name, blob);
+        markBackupDone();
+        showToast('المشاركة المباشرة ما نفعتش هنا، نزّلت لك ملف النسخة بدلها ✅', 4500);
+    } catch (e) {
         showAppAlert('تعذر مشاركة النسخة الاحتياطية. جرّب زر التصدير.');
     }
 }
@@ -8977,9 +9105,13 @@ async function tafseerOfflineSet() {
     return done;
 }
 function renderTafseerOfflineStatus(count) {
+    const card = document.getElementById('tafseer-offline-card');
     const status = document.getElementById('tafseer-offline-status');
     const fill = document.getElementById('tafseer-offline-fill');
     const btn = document.getElementById('tafseer-download-btn');
+    // Once the whole tafseer is saved, the download card has no job left:
+    // hide it so it stops taking space above the mushaf.
+    if (card) card.style.display = count >= 114 ? 'none' : '';
     if (fill) fill.style.width = Math.round(count / 114 * 100) + '%';
     if (status) {
         status.textContent = count >= 114
@@ -8999,7 +9131,13 @@ async function refreshTafseerOfflineStatus() {
         const done = await tafseerOfflineSet();
         if (token === tafseerStatusToken && !tafseerDownloading) renderTafseerOfflineStatus(done.size);
         return done;
-    } catch (e) { return new Set(); }
+    } catch (e) {
+        // Check failed: keep the card reachable instead of hiding the
+        // download option on a guess.
+        const card = document.getElementById('tafseer-offline-card');
+        if (card && token === tafseerStatusToken) card.style.display = '';
+        return new Set();
+    }
 }
 function stopTafseerDownload() {
     tafseerStopRequested = true;
@@ -9530,6 +9668,17 @@ function toggleKhatmaDropdown() {
     if (hint) hint.textContent = willOpen ? 'اضغط للإغلاق' : 'اضغط للفتح';
     if (willOpen && typeof updateKhatmaUI === 'function') updateKhatmaUI();
 }
+function toggleReadingStatsDropdown() {
+    const body = document.getElementById('reading-stats-dropdown-body');
+    const toggle = document.getElementById('reading-stats-toggle');
+    const hint = document.getElementById('reading-stats-hint');
+    if (!body || !toggle) return;
+    const willOpen = body.hidden;
+    body.hidden = !willOpen;
+    toggle.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+    if (hint) hint.textContent = willOpen ? 'اضغط للإغلاق' : 'اضغط للفتح';
+    if (willOpen && typeof renderReadingStats === 'function') renderReadingStats();
+}
 function changeKhatmaCount(delta) {
     if (delta === 0) currentKhatmaCount = 1;
     else currentKhatmaCount += delta;
@@ -9839,6 +9988,7 @@ function setupOfflineStatus() {
     });
     window.addEventListener('online', () => {
         updateOfflineBanner();
+        if (typeof ensureAdhanOffline === 'function') ensureAdhanOffline();
         showToast('رجع الإنترنت ✅', 2500);
         if (typeof fetchPrayers === 'function' && App.location) fetchPrayers();
     });
@@ -9870,6 +10020,7 @@ async function requestNotifyPermission() {
     if (granted) {
         await Notifier.init();
         const count = await Notifier.scheduleAll();
+        syncFirebasePrayerPushSoon();
         localStorage.setItem('notif_scheduled_date', new Date().toDateString());
         if (count > 0) {
             showToast('✅ تم تفعيل الإشعارات وجدولة ' + count + ' تنبيه لليوم', 3000);
