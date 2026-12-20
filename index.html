@@ -42,7 +42,7 @@
             window.__deferredInstallPrompt = event;
         });
     </script>
-    <link rel="stylesheet" href="style.css?v=50">
+    <link rel="stylesheet" href="style.css?v=54">
 </head>
 
 <body>
@@ -53,7 +53,7 @@
     </div>
 
     <div id="offline-banner" hidden role="status" style="position:sticky; top:0; z-index:999; background:#92400e; color:#fff; text-align:center; padding:8px 12px; font-size:0.85rem; font-weight:700;">
-        أنت أوفلاين — المصحف والأذكار والتسبيح والقصص والمسابقات شغالة، والإذاعة والتلاوة محتاجة إنترنت
+        أنت أوفلاين — المصحف والأذكار والتسبيح والقصص والمسابقات والسور اللي نزّلتها شغالة، والإذاعة وباقي التلاوة محتاجة إنترنت
     </div>
 
     <div class="container">
@@ -192,6 +192,16 @@
             </div>
 
 
+            <!-- Reading statistics -->
+            <div class="card reading-stats-card" id="reading-stats-card">
+                <div class="flex-between" style="align-items:center;">
+                    <h3 style="margin:0; font-size:1rem; color:var(--text-main);"><i class="fas fa-chart-line" style="color:var(--primary);"></i> إحصائيات قراءتك</h3>
+                    <span id="reading-stats-streak" class="reading-stats-streak"></span>
+                </div>
+                <div id="reading-stats-body" class="reading-stats-body">لسه بنجمع قراءتك… افتح المصحف واقرأ، وإحصائياتك هتظهر هنا.</div>
+                <div id="reading-stats-week" class="reading-stats-week" aria-label="صفحات آخر سبعة أيام"></div>
+            </div>
+
             <!-- Continue Reading -->
             <div id="continue-reading-card" class="card" style="display:none; margin-bottom:20px; padding:16px; border-radius:16px; border:1px solid rgba(4,120,87,.25); background:linear-gradient(135deg,rgba(4,120,87,.10),rgba(212,175,55,.10));">
                 <div class="flex-between" style="align-items:center; gap:12px;">
@@ -240,17 +250,19 @@
 
 
 
-            <!-- Khatma Planner Card -->
-            <div class="card"
+            <!-- Khatma Planner Card (collapsible so home stays short) -->
+            <div class="card khatma-dropdown-card"
                 style="background: linear-gradient(135deg, rgba(16, 185, 129, 0.1) 0%, rgba(5, 150, 105, 0.05) 100%); margin-bottom:25px; border:1px solid rgba(16, 185, 129, 0.2);">
-                <div class="flex-between" style="margin-bottom:15px; align-items:center;">
-                    <h3
-                        style="margin:0; color:var(--text-main); font-size:1rem; display:flex; align-items:center; gap:8px;">
-                        <i class="fas fa-book-reader" style="color:var(--primary);"></i> ورد ختم القرآن الكريم
-                    </h3>
+                <button type="button" id="khatma-dropdown-toggle" class="khatma-dropdown-toggle"
+                    onclick="toggleKhatmaDropdown()" aria-expanded="false" aria-controls="khatma-dropdown-body">
+                    <span class="khatma-dropdown-title"><i class="fas fa-book-reader" style="color:var(--primary);"></i> ورد ختم القرآن الكريم</span>
+                    <span class="khatma-dropdown-hint" id="khatma-dropdown-hint">اضغط للفتح</span>
+                    <i class="fas fa-chevron-down khatma-dropdown-chevron" id="khatma-dropdown-chevron" aria-hidden="true"></i>
+                </button>
+                <div id="khatma-dropdown-body" class="khatma-dropdown-body" hidden>
+                <div class="khatma-dropdown-reset-row">
                     <span onclick="changeKhatmaCount(0)"
-                        style="cursor:pointer; font-size:0.75rem; color:var(--text-sec); text-decoration:underline;">إعادة
-                        ضبط</span>
+                        style="cursor:pointer; font-size:0.75rem; color:var(--text-sec); text-decoration:underline;">إعادة ضبط</span>
                 </div>
 
                 <div
@@ -359,6 +371,7 @@
                         <div style="font-size:0.7rem; color:var(--accent);">صفحة 📅</div>
                     </div>
                 </div>
+                </div><!-- /khatma-dropdown-body -->
             </div>
 
 
@@ -367,6 +380,7 @@
                 <div id="ramadan-status" style="color:var(--text-sec); margin-bottom:10px;"></div>
                 <div id="ramadan-timer-container" style="display:flex; justify-content:center; gap:10px;"></div>
                 <div id="ramadan-message" style="display:none;"></div>
+                <button type="button" class="ramadan-plan-open" onclick="navTo('ramadan_duas')"><i class="fas fa-list-check"></i> خطة رمضان اليومية</button>
             </div>
 
             <div class="card" id="daily-content-home" style="display:none; border-right: 4px solid var(--primary); background:var(--bg-card); margin-bottom:30px;">
@@ -379,6 +393,9 @@
                         </button>
                         <button onclick="shareDailyVerse()" style="background:transparent; color:var(--text-sec); padding:0; width:auto; border:none; cursor:pointer; font-size:1rem;" title="مشاركة الآية">
                             <i class="fas fa-share-alt"></i>
+                        </button>
+                        <button onclick="shareDailyVerseImage()" style="background:transparent; color:var(--text-sec); padding:0; width:auto; border:none; cursor:pointer; font-size:1rem;" title="مشاركة الآية كصورة" aria-label="مشاركة الآية كصورة">
+                            <i class="fas fa-image"></i>
                         </button>
                     </div>
                 </div>
@@ -471,6 +488,13 @@
                         <div class="s">التاريخ والمناسبات</div>
                     </div>
                 </div>
+                <div class="svc-card" onclick="navTo('widget')">
+                    <i class="fas fa-clock" style="color:#0369A1;"></i>
+                    <div>
+                        <div class="t">ويدجت المواقيت</div>
+                        <div class="s">الصلاة الجاية والعدّاد</div>
+                    </div>
+                </div>
                 <div class="svc-card" onclick="showRuqyah()">
                     <i class="fas fa-shield-heart" style="color:var(--primary);"></i>
                     <div>
@@ -545,6 +569,18 @@
                 <div class="tafseer-offline-hint">نزّله مرة واحدة وانت متصل، وبعدها تفسير كل السور والآيات يشتغل من غير نت. لو وقفت في النص، كمّل بعدين من مكان ما وقفت.</div>
             </div>
 
+            <!-- Tafseer search (searches the downloaded tafsir on this device) -->
+            <div class="tafseer-search-card">
+                <div class="tafseer-search-title"><i class="fas fa-search"></i> ابحث في التفسير</div>
+                <div class="tafseer-search-row">
+                    <input type="search" id="tafseer-search-input" placeholder="ابحث بكلمة من التفسير… مثال: الصبر، الرحمة، التوبة"
+                        oninput="queueTafseerSearch()" aria-label="البحث في التفسير" autocomplete="off">
+                    <button type="button" id="tafseer-search-clear" onclick="clearTafseerSearch()" aria-label="مسح بحث التفسير" style="display:none;"><i class="fas fa-times"></i></button>
+                </div>
+                <div id="tafseer-search-status" class="tafseer-search-status">البحث بيتم في التفسير المحفوظ على جهازك، والهمزات والتشكيل مش بيفرقوا.</div>
+                <div id="tafseer-search-results"></div>
+            </div>
+
             <!-- Mushaf Page -->
             <div class="mushaf-page">
                 <div class="mushaf-top-border"></div>
@@ -588,6 +624,17 @@
                 <h3 class="hifz-title"><i class="fas fa-brain"></i> الحفظ والتسميع</h3>
                 <p class="hifz-sub">اختر السورة والآيات، اسمع وكرر، وبعدين اخفي النص وسمّع بالكتابة أو بصوتك والتطبيق يصحح لك.</p>
                 <div id="hifz-summary" class="hifz-summary"></div>
+                <div class="hifz-review-card" id="hifz-review-card">
+                    <div class="hifz-review-head">
+                        <strong><i class="fas fa-calendar-check"></i> مراجعة الحفظ بجدول</strong>
+                        <span id="hifz-review-due-count" class="hifz-review-badge"></span>
+                    </div>
+                    <div id="hifz-review-body" class="hifz-review-body">كل آية تحفظها أو تسمّعها كويس هتتجدول لمراجعة بعد يوم، وبعدين ٣ و٧ و١٤ و٣٠ و٦٠ يوم، عشان الحفظ يثبت.</div>
+                    <div class="hifz-review-actions">
+                        <button type="button" id="hifz-review-start" onclick="startHifzReview()">ابدأ مراجعة النهاردة</button>
+                        <button type="button" id="hifz-review-next" onclick="nextHifzReview()" style="display:none;">الآية اللي بعدها في المراجعة ←</button>
+                    </div>
+                </div>
                 <div class="hifz-controls">
                     <label>السورة
                         <select id="hifz-surah" onchange="hifzSurahChanged()"></select>
@@ -778,6 +825,18 @@
                             تحميل الملف الصوتي للسورة</button>
                     </a>
                 </div>
+                <div class="audio-offline-card" id="audio-offline-card">
+                    <div class="audio-offline-title"><i class="fas fa-cloud-arrow-down"></i> تنزيل السور للاستماع أوفلاين</div>
+                    <div id="audio-offline-status" class="audio-offline-status">بنراجع السور المحفوظة على جهازك…</div>
+                    <div class="audio-offline-bar"><div id="audio-offline-fill"></div></div>
+                    <div class="audio-offline-actions">
+                        <button type="button" id="audio-offline-download" onclick="downloadCurrentSurahOffline()">نزّل السورة دي أوفلاين</button>
+                        <button type="button" id="audio-offline-delete" onclick="deleteCurrentSurahOffline()" style="display:none;">احذفها من الجهاز</button>
+                        <button type="button" id="audio-offline-stop" onclick="stopSurahDownload()" style="display:none;">إيقاف التنزيل</button>
+                    </div>
+                    <div id="audio-offline-list" class="audio-offline-list"></div>
+                    <div class="audio-offline-hint">السور اللي تنزّلها بتفضل على جهازك وتشتغل من غير نت حتى بعد تحديث التطبيق. حجم السورة بيختلف حسب طولها والقارئ، والسور الطويلة ممكن تبقى عشرات الميجا.</div>
+                </div>
             </div>
         </div>
 
@@ -801,6 +860,17 @@
                         onclick="showAzkarCategories()"><i class="fas fa-arrow-right"></i></button>
                     <h3 id="azkar-category-title" style="color:var(--primary); margin:0; font-size:1.1rem;">--</h3>
                     <div style="width:40px;"></div>
+                </div>
+                <div class="azkar-audio-bar">
+                    <button type="button" id="azkar-audio-play" onclick="toggleAzkarAudio()"><i class="fas fa-volume-up"></i> <span>اسمع القسم كله</span></button>
+                    <button type="button" id="azkar-audio-stop" onclick="stopAzkarAudio()" style="display:none;" aria-label="إيقاف الاستماع"><i class="fas fa-stop"></i></button>
+                    <select id="azkar-audio-rate" onchange="setAzkarAudioRate(this.value)" aria-label="سرعة قراءة الأذكار">
+                        <option value="0.75">بطيئة</option>
+                        <option value="0.9" selected>هادئة</option>
+                        <option value="1.05">عادية</option>
+                        <option value="1.25">سريعة</option>
+                    </select>
+                    <div id="azkar-audio-status" class="azkar-audio-status"></div>
                 </div>
                 <div id="azkar-container"></div>
             </div>
@@ -837,6 +907,28 @@
                         style="font-size:3.5rem; font-weight:bold; color:var(--primary); font-family:'Cairo'">0</span>
                     <small>اضغط هنا</small>
                 </div>
+
+                <div class="tasbih-settings">
+                    <label>هدف اليوم
+                        <select id="tasbih-target" onchange="setTasbihSetting('target', this.value)" aria-label="هدف التسبيح اليومي">
+                            <option value="0">من غير هدف</option>
+                            <option value="33">33</option>
+                            <option value="100" selected>100</option>
+                            <option value="500">500</option>
+                            <option value="1000">1000</option>
+                        </select>
+                    </label>
+                    <label>اهتزاز السبحة
+                        <select id="tasbih-strength" onchange="setTasbihSetting('strength', this.value)" aria-label="قوة اهتزاز السبحة">
+                            <option value="off">إيقاف</option>
+                            <option value="light">خفيف</option>
+                            <option value="medium" selected>متوسط</option>
+                            <option value="strong">قوي</option>
+                        </select>
+                    </label>
+                </div>
+                <div class="tasbih-target-bar"><div id="tasbih-target-fill"></div></div>
+                <div id="tasbih-target-text" class="tasbih-target-text"></div>
 
                 <div class="flex-between">
                     <button class="secondary" style="background:#d32f2f; color:#fff" onclick="resetDhikr(false)"><i
@@ -1185,6 +1277,21 @@
             <h3 style="text-align:center; margin-bottom:15px; font-family:'Cairo'; color:var(--primary);">أدعية شهر
                 رمضان
             </h3>
+            <div class="card ramadan-plan-card">
+                <div class="ramadan-plan-head">
+                    <strong><i class="fas fa-list-check"></i> خطة رمضان اليومية</strong>
+                    <span id="ramadan-plan-badge" class="ramadan-plan-badge"></span>
+                </div>
+                <div id="ramadan-plan-status" class="ramadan-plan-status"></div>
+                <div class="ramadan-plan-bar"><div id="ramadan-plan-fill"></div></div>
+                <div id="ramadan-plan-tasks"></div>
+                <div id="ramadan-plan-week" class="ramadan-plan-week"></div>
+                <div class="ramadan-plan-actions">
+                    <button type="button" onclick="navTo('imsakiya')"><i class="fas fa-moon"></i> الإمساكية</button>
+                    <button type="button" onclick="navTo('read')"><i class="fas fa-book-open"></i> ورد القرآن</button>
+                    <button type="button" onclick="navTo('azkar')"><i class="fas fa-hands-praying"></i> الأذكار</button>
+                </div>
+            </div>
             <div id="ramadan-duas-list" class="grid-2"></div>
         </div>
 
@@ -1274,6 +1381,25 @@
                     <button onclick="shareGreetingCard()" style="width:48%;" class="secondary"><i
                             class="fas fa-share-alt"></i> مشاركة</button>
                 </div>
+            </div>
+            <div style="height:100px;"></div>
+        </div>
+
+        <div id="p-widget" class="page">
+            <div class="prayer-widget" id="prayer-widget">
+                <div class="prayer-widget-top">
+                    <span id="widget-city">مواقيت الصلاة</span>
+                    <span id="widget-date">—</span>
+                </div>
+                <div class="prayer-widget-next-label">الصلاة القادمة</div>
+                <div class="prayer-widget-next" id="widget-next-name">—</div>
+                <div class="prayer-widget-countdown" id="widget-countdown">--:--:--</div>
+                <div class="prayer-widget-grid" id="widget-grid"></div>
+                <div class="prayer-widget-actions">
+                    <button type="button" onclick="copyPrayerWidgetLink()">🔗 انسخ رابط الويدجت</button>
+                    <button type="button" onclick="sharePrayerWidget()">مشاركة الويدجت</button>
+                </div>
+                <p class="prayer-widget-hint">عشان توصله بسرعة من شاشة موبايلك: افتح الرابط ده في كروم، ودوس ⋮ واختار «إضافة إلى الشاشة الرئيسية»، أو ثبّت التطبيق وهتلاقي اختصار «مواقيت الصلاة» بالضغط المطوّل على أيقونته. المتصفح ما يقدرش يضيف ويدجت حقيقي لشاشة أندرويد لوحده، فده أقرب حل عملي من غير تطبيق منفصل.</p>
             </div>
             <div style="height:100px;"></div>
         </div>
@@ -1909,7 +2035,7 @@
     <audio id="adhan-audio" preload="none"></audio>
     <audio id="silent-audio" preload="none" loop src="data:audio/mp3;base64,//NExAAAAANIAAAAAExBTUUzLjEwMKqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq"></audio>
 
-    <script src="app.js?v=50" defer></script>
+    <script src="app.js?v=54" defer></script>
 </body>
 
 </html>

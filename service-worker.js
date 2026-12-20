@@ -1,6 +1,9 @@
 // Bump this version (and the ?v= numbers in index.html) with every release,
 // otherwise users keep getting the old cached copy.
-const CACHE_NAME = 'al-noor-cache-v50';
+const CACHE_NAME = 'al-noor-cache-v54';
+// Downloaded surah audio survives app updates in its own cache; it is
+// only ever filled by the user's explicit download button.
+const AUDIO_CACHE = 'al-noor-audio-v1';
 // Tafseer cache survives app updates: a surah/ayah tafseer fetched once
 // stays available offline afterwards.
 const TAFSEER_CACHE = 'al-noor-tafseer-v1';
@@ -60,7 +63,7 @@ self.addEventListener('activate', event => {
         caches.keys().then(keys => {
             return Promise.all(
                 keys.map(key => {
-                    if (key !== CACHE_NAME && key !== TAFSEER_CACHE && key !== RUNTIME_CACHE && key !== ALARM_CACHE) {
+                    if (key !== CACHE_NAME && key !== TAFSEER_CACHE && key !== RUNTIME_CACHE && key !== ALARM_CACHE && key !== AUDIO_CACHE) {
                         console.log('[Service Worker] Removing old cache:', key);
                         return caches.delete(key);
                     }
@@ -84,7 +87,15 @@ self.addEventListener('fetch', event => {
     if (event.request.method !== 'GET') return;
 
     const url = new URL(event.request.url);
-    if (isLiveAudio(url, event.request)) return; // straight to network
+    if (isLiveAudio(url, event.request)) {
+        // A surah the user downloaded for offline plays from the audio
+        // cache (with range support for seeking); anything else streams
+        // straight from the network and is never cached implicitly.
+        if (/\.mp3($|\?)/i.test(url.pathname) && url.hostname.includes('mp3quran.net')) {
+            event.respondWith(serveDownloadedAudio(event.request));
+        }
+        return;
+    }
 
     // Tafseer (ar.muyassar): cache-first in the permanent tafseer cache.
     if (url.hostname === 'api.alquran.cloud' && url.pathname.includes('ar.muyassar')) {
@@ -153,7 +164,7 @@ self.addEventListener('fetch', event => {
                     }
                     return response;
                 })
-                // ignoreSearch: index.html requests app.js?v=50 while the
+                // ignoreSearch: index.html requests app.js?v=54 while the
                 // precache stored plain app.js; both must match offline.
                 .catch(async () => {
                     const cached = await caches.match(event.request, { ignoreSearch: true });
@@ -348,3 +359,36 @@ self.addEventListener('notificationclick', event => {
         })
     );
 });
+
+
+// Downloaded-surah playback: serve the stored file, honouring Range
+// requests so the player can seek inside a downloaded surah offline.
+async function serveDownloadedAudio(request) {
+    try {
+        const cache = await caches.open(AUDIO_CACHE);
+        const cached = await cache.match(request.url, { ignoreSearch: true });
+        if (!cached) return fetch(request);
+        const range = request.headers.get('range');
+        if (!range) return cached;
+        const match = /^bytes=(\d*)-(\d*)$/.exec(range.trim());
+        if (!match) return cached;
+        const blob = await cached.clone().blob();
+        const total = blob.size;
+        let start = match[1] === '' ? Math.max(0, total - (parseInt(match[2], 10) || 0)) : parseInt(match[1], 10);
+        let end = match[1] === '' || match[2] === '' ? total - 1 : Math.min(parseInt(match[2], 10), total - 1);
+        if (!Number.isFinite(start) || start < 0 || start >= total || end < start) {
+            return new Response(null, { status: 416, headers: { 'Content-Range': `bytes */${total}` } });
+        }
+        return new Response(blob.slice(start, end + 1), {
+            status: 206,
+            headers: {
+                'Content-Type': cached.headers.get('Content-Type') || 'audio/mpeg',
+                'Content-Range': `bytes ${start}-${end}/${total}`,
+                'Content-Length': String(end - start + 1),
+                'Accept-Ranges': 'bytes'
+            }
+        });
+    } catch (e) {
+        return fetch(request);
+    }
+}
