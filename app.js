@@ -1025,18 +1025,6 @@ function renderPrayers(data) {
     const homeG = document.getElementById('greg-date-home'); if (homeG) homeG.innerText = gregStr;
     const homeH = document.getElementById('hijri-date-home'); if (homeH) homeH.innerText = hijriStr;
 
-    const _d = new Date();
-    const todayDate = new Date(_d.getFullYear(), _d.getMonth(), _d.getDate());
-    const ramadanStart = new Date(2026, 1, 19);
-    const diffTime = todayDate - ramadanStart;
-    const diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24));
-
-    if (diffDays >= 0 && diffDays <= 30) {
-        const _hStr = `${diffDays + 1} رمضان 1447`;
-        if (homeH) homeH.innerText = _hStr;
-        if (oldH) oldH.innerText = _hStr;
-    }
-
     const strip = document.getElementById('prayers-strip');
     if (strip) {
         strip.innerHTML = '';
@@ -3874,13 +3862,13 @@ async function initImsakiya() {
             const now = moment().add(App.hijriAdj, 'days');
             const parsedYear = parseInt(now.format('iYYYY'));
             if (isNaN(parsedYear) || parsedYear < 1300 || parsedYear > 1600) {
-                App.imsakiyaHijriYear = 1447; // Fallback for 2026
+                App.imsakiyaHijriYear = (getHijriParts(new Date()) || {}).year || 1447; // Fallback
             } else {
                 App.imsakiyaHijriYear = parsedYear;
             }
         } catch (e) {
             console.warn("Moment-hijri not ready or error parsing year, using fallback", e);
-            App.imsakiyaHijriYear = 1447; // Fallback
+            App.imsakiyaHijriYear = (getHijriParts(new Date()) || {}).year || 1447; // Fallback
         }
     }
 
@@ -3988,11 +3976,11 @@ function changeImsakiyaYear(dir) {
             const now = moment().add(App.hijriAdj, 'days');
             App.imsakiyaHijriYear = parseInt(now.format('iYYYY'));
         } catch (e) {
-            App.imsakiyaHijriYear = 1447;
+            App.imsakiyaHijriYear = (getHijriParts(new Date()) || {}).year || 1447;
         }
     }
     if (isNaN(App.imsakiyaHijriYear)) {
-        App.imsakiyaHijriYear = 1447;
+        App.imsakiyaHijriYear = (getHijriParts(new Date()) || {}).year || 1447;
     }
     App.imsakiyaHijriYear += dir;
     initImsakiya();
@@ -4351,6 +4339,45 @@ function initHijriCalendar() {
 }
 
 // --- RAMADAN COUNTDOWN ---
+// Hijri date from the device's Islamic calendar, so Ramadan is found
+// automatically every year instead of a hardcoded date for one year.
+function getHijriParts(date) {
+    try {
+        const parts = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura', {
+            day: 'numeric', month: 'numeric', year: 'numeric'
+        }).formatToParts(date);
+        const get = (type) => parseInt(parts.find(p => p.type === type).value, 10);
+        return { day: get('day'), month: get('month'), year: get('year') };
+    } catch (e) {
+        return null;
+    }
+}
+
+let _ramadanInfoCache = null;
+function getRamadanInfo(now) {
+    const todayKey = `${now.getFullYear()}-${now.getMonth()}-${now.getDate()}`;
+    if (_ramadanInfoCache && _ramadanInfoCache.key === todayKey) return _ramadanInfoCache.info;
+
+    const hijri = getHijriParts(now);
+    let info = null;
+    if (hijri && hijri.month === 9) {
+        info = { isRamadanNow: true, currentRamadanDay: hijri.day, hijriYear: hijri.year, targetDate: null };
+    } else if (hijri) {
+        // Scan forward day by day (at most ~a year) for 1 Ramadan.
+        const start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        for (let i = 1; i <= 400; i++) {
+            const candidate = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
+            const h = getHijriParts(candidate);
+            if (h && h.month === 9 && h.day === 1) {
+                info = { isRamadanNow: false, currentRamadanDay: 0, hijriYear: h.year, targetDate: candidate };
+                break;
+            }
+        }
+    }
+    _ramadanInfoCache = { key: todayKey, info };
+    return info;
+}
+
 function initRamadanCountdown() {
     updateRamadanTimer();
     setInterval(updateRamadanTimer, 1000);
@@ -4368,22 +4395,11 @@ function updateRamadanTimer() {
     let currentRamadanDay = 0;
 
     const now = new Date();
-    const ramadan2026Start = new Date("2026-02-19T00:00:00");
-    const ramadan2026End = new Date("2026-03-20T00:00:00");
-
-    if (now >= ramadan2026Start && now < ramadan2026End) {
-        isRamadanNow = true;
-        const startMidnight = new Date(ramadan2026Start.getFullYear(), ramadan2026Start.getMonth(), ramadan2026Start.getDate());
-        const nowMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-        const msPerDay = 1000 * 60 * 60 * 24;
-        currentRamadanDay = Math.floor((nowMidnight - startMidnight) / msPerDay) + 1;
-    } else if (now < ramadan2026Start) {
-        targetDate = ramadan2026Start;
-    } else {
-        const currentYear = now.getFullYear();
-        const dates = { 2027: '2027-02-08', 2028: '2028-01-28' };
-        let nextDateStr = dates[currentYear] || dates[currentYear + 1];
-        if (nextDateStr) targetDate = new Date(nextDateStr);
+    const ramadanInfo = getRamadanInfo(now);
+    if (ramadanInfo) {
+        isRamadanNow = ramadanInfo.isRamadanNow;
+        currentRamadanDay = ramadanInfo.currentRamadanDay;
+        targetDate = ramadanInfo.targetDate;
     }
 
     if (isRamadanNow) {
