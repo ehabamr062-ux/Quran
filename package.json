@@ -40,11 +40,9 @@
       "quran_data.js",
       "manifest.json",
       "service-worker.js",
-      "firebase-messaging-sw.js",
       "main.js",
       "preload.js",
       "icon.png"
-
     ]
   }
 }

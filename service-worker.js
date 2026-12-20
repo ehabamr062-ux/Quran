@@ -1,6 +1,6 @@
 // Bump this version (and the ?v= numbers in index.html) with every release,
 // otherwise users keep getting the old cached copy.
-const CACHE_NAME = 'al-noor-cache-v47';
+const CACHE_NAME = 'al-noor-cache-v49';
 // Tafseer cache survives app updates: a surah/ayah tafseer fetched once
 // stays available offline afterwards.
 const TAFSEER_CACHE = 'al-noor-tafseer-v1';
@@ -27,8 +27,8 @@ const OFFLINE_ASSETS = [
     './quran_data.js',
     'https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Cairo:wght@300;400;600;700&family=Tajawal:wght@300;400;500;700&display=swap',
     'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css',
-    'https://cdn.jsdelivr.net/npm/chart.js',
-    'https://html2canvas.hertzen.com/dist/html2canvas.min.js'
+    'https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js',
+    'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js'
 ];
 
 async function cacheBestEffort(cache, urls) {
@@ -100,6 +100,10 @@ self.addEventListener('fetch', event => {
         return;
     }
 
+    // Location searches carry precise coordinates in the URL: never
+    // persist them in Cache Storage on a shared device.
+    if (url.hostname === 'nominatim.openstreetmap.org') return;
+
     // External libraries/fonts/APIs: network-first so answers stay fresh,
     // with the last saved copy served offline (prayer times, occasions,
     // imsakiya, chart/image libraries, fonts and icon font).
@@ -107,7 +111,13 @@ self.addEventListener('fetch', event => {
         event.respondWith(
             fetch(event.request)
                 .then(response => {
-                    if (response.status === 200 || response.type === 'opaque') {
+                    const cacheableHost = [
+                        'fonts.googleapis.com', 'fonts.gstatic.com',
+                        'cdnjs.cloudflare.com', 'cdn.jsdelivr.net',
+                        'api.aladhan.com', 'api.alquran.cloud',
+                        'mihrab-api.elghamri.se'
+                    ].includes(url.hostname);
+                    if (cacheableHost && (response.status === 200 || response.type === 'opaque')) {
                         const copy = response.clone();
                         caches.open(RUNTIME_CACHE).then(cache => cache.put(event.request, copy)).catch(() => {});
                     }
@@ -143,7 +153,7 @@ self.addEventListener('fetch', event => {
                     }
                     return response;
                 })
-                // ignoreSearch: index.html requests app.js?v=47 while the
+                // ignoreSearch: index.html requests app.js?v=49 while the
                 // precache stored plain app.js; both must match offline.
                 .catch(async () => {
                     const cached = await caches.match(event.request, { ignoreSearch: true });
@@ -207,10 +217,48 @@ function queueAlarmWork(work) {
 async function mergePersistedAlarms() {
     const persisted = await loadPersistedAlarms();
     const byId = new Map();
-    persisted.forEach(alarm => { if (alarm && alarm.id) byId.set(alarm.id, alarm); });
-    alarms.forEach(alarm => { if (alarm && alarm.id) byId.set(alarm.id, alarm); });
+    persisted.forEach(alarm => { const safe = sanitizeAlarm(alarm); if (safe) byId.set(safe.id, safe); });
+    alarms.forEach(alarm => { const safe = sanitizeAlarm(alarm); if (safe) byId.set(safe.id, safe); });
     alarms = [...byId.values()];
     return alarms;
+}
+
+const ALLOWED_NOTIFICATION_PAGES = new Set(['home', 'read', 'listen', 'azkar', 'dhikr', 'qibla', 'settings', 'calendar', 'imsakiya']);
+function safeNotificationUrl(raw) {
+    try {
+        const text = String(raw || './#home').replace(/^\/#/, './#');
+        const url = new URL(text, self.registration.scope);
+        const scope = new URL(self.registration.scope);
+        if (url.origin !== scope.origin || !url.pathname.startsWith(scope.pathname)) return scope.href + '#home';
+        const page = url.hash.replace('#', '');
+        url.search = '';
+        url.hash = ALLOWED_NOTIFICATION_PAGES.has(page) ? '#' + page : '#home';
+        return url.href;
+    } catch (e) {
+        return self.registration.scope + '#home';
+    }
+}
+function sanitizeAlarm(payload) {
+    if (!payload || typeof payload !== 'object') return null;
+    const id = String(payload.id || '').slice(0, 80);
+    const fireAt = Number(payload.fireAt);
+    if (!id || !Number.isFinite(fireAt)) return null;
+    const now = Date.now();
+    if (fireAt < now - 5 * 60 * 1000 || fireAt > now + 8 * 24 * 60 * 60 * 1000) return null;
+    const vibrate = Array.isArray(payload.vibrate)
+        ? payload.vibrate.slice(0, 8).map(v => Math.min(2000, Math.max(0, Number(v) || 0))).filter(Boolean)
+        : undefined;
+    return {
+        id,
+        fireAt,
+        title: String(payload.title || 'تطبيق النور').slice(0, 120),
+        body: String(payload.body || '').slice(0, 300),
+        icon: 'icon.png',
+        badge: 'icon.png',
+        url: safeNotificationUrl(payload.url),
+        requireInteraction: !!payload.requireInteraction,
+        vibrate: vibrate && vibrate.length ? vibrate : undefined
+    };
 }
 
 self.addEventListener('message', event => {
@@ -218,23 +266,27 @@ self.addEventListener('message', event => {
     const work = queueAlarmWork(async () => {
         await mergePersistedAlarms();
         if (type === 'SHOW_NOW') {
-            const { title, body, icon, badge, url, requireInteraction, vibrate } = payload;
-            await self.registration.showNotification(title, {
-                body,
-                icon: icon || 'icon.png',
-                badge: badge || 'icon.png',
-                data: { url },
-                requireInteraction: requireInteraction || false,
-                vibrate: vibrate || undefined
+            const safe = sanitizeAlarm({ ...payload, id: 'now', fireAt: Date.now() });
+            if (!safe) return;
+            await self.registration.showNotification(safe.title, {
+                body: safe.body,
+                icon: 'icon.png',
+                badge: 'icon.png',
+                data: { url: safe.url },
+                requireInteraction: safe.requireInteraction,
+                vibrate: safe.vibrate
             });
         }
         if (type === 'SCHEDULE_ALARM') {
-            alarms = alarms.filter(a => a.id !== payload.id);
-            alarms.push(payload);
+            const safe = sanitizeAlarm(payload);
+            if (!safe) return;
+            alarms = alarms.filter(a => a.id !== safe.id);
+            alarms.push(safe);
             await persistAlarms();
         }
         if (type === 'CANCEL_ALARM') {
-            alarms = alarms.filter(a => a.id !== payload.id);
+            const id = String((payload && payload.id) || '').slice(0, 80);
+            alarms = alarms.filter(a => a.id !== id);
             await persistAlarms();
         }
         if (type === 'CHECK_ALARMS') {
@@ -252,9 +304,9 @@ async function checkDueAlarmsLocked() {
         await self.registration.showNotification('تطبيق النور — ' + alarm.title, {
             body: alarm.body,
             tag: alarm.id,
-            icon: alarm.icon || 'icon.png',
-            badge: alarm.badge || 'icon.png',
-            data: { url: alarm.url },
+            icon: 'icon.png',
+            badge: 'icon.png',
+            data: { url: safeNotificationUrl(alarm.url) },
             requireInteraction: alarm.requireInteraction || false,
             vibrate: alarm.vibrate || undefined
         });
@@ -281,8 +333,7 @@ setInterval(checkDueAlarms, 10000);
 // Notification Click Handler to open app
 self.addEventListener('notificationclick', event => {
     event.notification.close();
-    const rawUrl = event.notification.data?.url || './';
-    const url = new URL(rawUrl.replace(/^\/#/, './#'), self.registration.scope).href;
+    const url = safeNotificationUrl(event.notification.data?.url || './#home');
     event.waitUntil(
         self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(windowClients => {
             for (let client of windowClients) {

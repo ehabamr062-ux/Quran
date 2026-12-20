@@ -2,19 +2,24 @@
 <html lang="ar" dir="rtl" data-theme="light">
 
 <head>
+    <meta charset="UTF-8">
+    <!-- Defence in depth: only the app's own code plus the pinned CDNs may
+         run, and data may only go to the known Quran/prayer/map services.
+         'unsafe-inline' is still required by the app's inline handlers. -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self' file:; script-src 'self' file: 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; style-src 'self' file: 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src 'self' file: data: https://fonts.gstatic.com https://cdnjs.cloudflare.com; img-src 'self' file: data: blob: https:; media-src 'self' file: data: blob: https:; connect-src 'self' file: https://api.aladhan.com https://api.alquran.cloud https://nominatim.openstreetmap.org https://mihrab-api.elghamri.se https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://*.mp3quran.net https://cdn.mp3quran.net https://www.islamcan.com https://archive.org https://*.qurango.net; worker-src 'self' file: blob:; child-src blob:; manifest-src 'self' file:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'">
+    <meta name="referrer" content="no-referrer">
     <script>
         // First visit: white daytime theme. A saved choice is applied before
         // the stylesheet paints, so returning users keep their own theme.
         (function () {
             var theme = 'light';
             try {
-                theme = localStorage.getItem('theme') || theme;
+                var saved = localStorage.getItem('theme'); if (['light','eye_night','default','oled_gold','royal_blue','modern_white','luxury','midnight','night','emerald','ruby','sapphire','nature','forest','ocean','teal','royal','purple','rose','sunset','coffee'].indexOf(saved) !== -1) theme = saved;
                 if (!localStorage.getItem('theme')) localStorage.setItem('theme', theme);
             } catch (e) { /* Storage unavailable: keep the daytime default. */ }
             document.documentElement.setAttribute('data-theme', theme);
         })();
     </script>
-    <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="description" content="تطبيق النور الشامل: قرآن، استماع، أذكار، مواقيت، قبلة">
     <title>تطبيق النور - الإصدار الذهبي</title>
@@ -27,7 +32,7 @@
     <link
         href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Cairo:wght@300;400;600;700&family=Tajawal:wght@300;400;500;700&display=swap"
         rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" integrity="sha384-iw3OoTErCYJJB9mCa8LNS2hbsQ7M3C0EpIsO/H5+EGAkPGc6rk+V8i04oW/K5xq0" crossorigin="anonymous" referrerpolicy="no-referrer">
 
     <script>
         // Keep Chrome's install offer until the app UI is ready to show it.
@@ -37,7 +42,7 @@
             window.__deferredInstallPrompt = event;
         });
     </script>
-    <link rel="stylesheet" href="style.css?v=47">
+    <link rel="stylesheet" href="style.css?v=49">
 </head>
 
 <body>
@@ -652,7 +657,7 @@
                     </div>
                 </div>
                 <div class="flex-between" style="margin-top:8px;">
-                    <a id="download-btn" href="#" target="_blank" style="width:100%; text-decoration:none;">
+                    <a id="download-btn" href="#" target="_blank" rel="noopener noreferrer" style="width:100%; text-decoration:none;">
                         <button class="premium-btn-listen" style="width:100%; background: rgba(212, 175, 55, 0.08); border-color: rgba(212, 175, 55, 0.2); color: var(--primary);"><i class="fas fa-download"></i>
                             تحميل الملف الصوتي للسورة</button>
                     </a>
@@ -735,9 +740,11 @@
 
             <div class="card">
                 <h3>إضافة ذكر مخصص</h3>
-                <div style="display:flex; gap:10px; margin-top:10px;">
-                    <input type="text" id="custom-dhikr-text" placeholder="نص الذكر المخصص" style="flex:2;">
-                    <button onclick="addCustomDhikr()" style="flex:1;"><i class="fas fa-plus"></i> إضافة</button>
+                <div class="custom-dhikr-form">
+                    <input type="text" id="custom-dhikr-text" class="custom-dhikr-input"
+                        placeholder="نص الذكر المخصص" aria-label="نص الذكر المخصص">
+                    <button type="button" class="custom-dhikr-add" onclick="addCustomDhikr()"><i
+                            class="fas fa-plus"></i> إضافة</button>
                 </div>
                 <div id="custom-dhikr-list" style="margin-top:15px;"></div>
             </div>
@@ -832,7 +839,7 @@
                     </div>
                     <div id="mosques-list" class="mosques-list"></div>
                     <a id="mosques-open-map" class="mosques-open-map" href="https://www.google.com/maps/search/mosques"
-                        target="_blank" rel="noopener"><i class="fas fa-map-marked-alt"></i> فتح كل المساجد على الخريطة</a>
+                        target="_blank" rel="noopener noreferrer"><i class="fas fa-map-marked-alt"></i> فتح كل المساجد على الخريطة</a>
                 </section>
             </div>
         </div>
@@ -1706,7 +1713,7 @@
                             <div style="color:var(--primary); font-weight:bold; font-size:1.1rem; font-family:'Cairo';">AMR Ehab</div>
                         </div>
                         <div style="display:flex; gap:10px;">
-                            <a href="https://wa.me/201006825905" target="_blank" style="text-decoration:none;">
+                            <a href="https://wa.me/201006825905" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">
                                 <div style="width:44px; height:44px; background:linear-gradient(135deg,#25D366,#128C7E); border-radius:14px; display:flex; align-items:center; justify-content:center; box-shadow:0 4px 15px rgba(37,211,102,0.3);">
                                     <i class="fab fa-whatsapp" style="font-size:1.4rem; color:#fff;"></i>
                                 </div>
@@ -1786,7 +1793,7 @@
     <audio id="adhan-audio" preload="none"></audio>
     <audio id="silent-audio" preload="none" loop src="data:audio/mp3;base64,//NExAAAAANIAAAAAExBTUUzLjEwMKqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq"></audio>
 
-    <script src="app.js?v=47" defer></script>
+    <script src="app.js?v=49" defer></script>
 </body>
 
 </html>

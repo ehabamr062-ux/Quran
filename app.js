@@ -324,11 +324,15 @@ const islamicStoriesDB = {
 
 // --- LAZY LOADING (heavy libs/data only when their section is opened) ---
 const _scriptPromises = {};
-function loadScriptOnce(src) {
+function loadScriptOnce(src, integrity) {
     if (!_scriptPromises[src]) {
         _scriptPromises[src] = new Promise((resolve, reject) => {
             const el = document.createElement('script');
             el.src = src;
+            // Pinned third-party libraries are integrity-checked so a
+            // compromised CDN cannot silently swap the code we run.
+            if (integrity) { el.integrity = integrity; el.crossOrigin = 'anonymous'; }
+            el.referrerPolicy = 'no-referrer';
             el.onload = resolve;
             el.onerror = () => { delete _scriptPromises[src]; reject(new Error('load failed: ' + src)); };
             document.head.appendChild(el);
@@ -337,12 +341,12 @@ function loadScriptOnce(src) {
     return _scriptPromises[src];
 }
 const ensureChart = () => (typeof Chart !== 'undefined')
-    ? Promise.resolve() : loadScriptOnce('https://cdn.jsdelivr.net/npm/chart.js');
+    ? Promise.resolve() : loadScriptOnce('https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js', 'sha384-9nhczxUqK87bcKHh20fSQcTGD4qq5GhayNYSYWqwBkINBhOfQLg/P5HG5lF1urn4');
 const ensureHtml2Canvas = () => (typeof html2canvas !== 'undefined')
-    ? Promise.resolve() : loadScriptOnce('https://html2canvas.hertzen.com/dist/html2canvas.min.js');
+    ? Promise.resolve() : loadScriptOnce('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js', 'sha384-ZZ1pncU3bQe8y31yfZdMFdSpttDoPmOZg2wguVK9almUodir1PghgT0eY7Mrty8H');
 // Full mushaf data (1.38MB) loads only when reading/searching/juz is opened.
 const ensureQuranData = () => (typeof QURAN_DATA !== 'undefined')
-    ? Promise.resolve() : loadScriptOnce('quran_data.js?v=47');
+    ? Promise.resolve() : loadScriptOnce('quran_data.js?v=49');
 
 // --- ALADHAN API: prayer times, Hijri dates, occasions, imsakiya ---
 // One explicit calendar method everywhere (Umm al-Qura, UAQ) so the home
@@ -583,7 +587,7 @@ async function renderUpcomingOccasions(currentHijriYear) {
             const gregLabel = formatArabicGregorianDate(occasion.date);
             eventsHtml += `<div class="upcoming-event">
                         <div class="upcoming-event-main">
-                            <span class="upcoming-event-name">${occasion.n}</span>
+                            <span class="upcoming-event-name">${escapeHtml(occasion.n)}</span>
                             <span class="upcoming-event-greg">${gregLabel}</span>
                         </div>
                         <div class="upcoming-event-side">
@@ -660,6 +664,27 @@ const recitersList = [
     { name: "وديع اليمني", url: "https://cdn.mp3quran.net/audio/wadee-yamani/r1/" }
 ];
 
+const ADHAN_VOICE_URLS = new Set([
+    'https://www.islamcan.com/audio/adhan/azan1.mp3',
+    'https://www.islamcan.com/audio/adhan/azan2.mp3',
+    'https://www.islamcan.com/audio/adhan/azan3.mp3',
+    'https://www.islamcan.com/audio/adhan/azan4.mp3',
+    'https://archive.org/download/Athan_Mawsoa_mp3/076-3.mp3',
+    'https://archive.org/download/Athan_Mawsoa_mp3/026.mp3'
+]);
+const DEFAULT_ADHAN_URL = 'https://www.islamcan.com/audio/adhan/azan1.mp3';
+function isSafeCustomAdhanData(value) {
+    return typeof value === 'string'
+        && value.length <= 4 * 1024 * 1024
+        && /^data:audio\/[a-z0-9.+-]+;base64,[a-z0-9+/=\s]+$/i.test(value);
+}
+function resolveAdhanSource(saved) {
+    if (saved === 'custom') {
+        const custom = localStorage.getItem('custom_adhan_data');
+        return isSafeCustomAdhanData(custom) ? custom : DEFAULT_ADHAN_URL;
+    }
+    return ADHAN_VOICE_URLS.has(saved) ? saved : DEFAULT_ADHAN_URL;
+}
 const PLAYBACK_SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
 function normalizePlaybackSpeed(val) {
     const n = parseFloat(val);
@@ -921,10 +946,10 @@ function renderSurah(ayahs, num, tafseer = null, scrollToAyah = null) {
             const vNum = a.numberInSurah.toLocaleString('ar-EG');
             html += `
                 <div class="tafseer-box ${isSelected}" id="ayah-${a.numberInSurah}" data-s="${num}" data-a="${a.numberInSurah}" data-ayah="${encodeURIComponent(a.text)}">
-                    <div class="tafseer-ayah">${a.text} <span class="verse-num">${vNum}</span></div>
+                    <div class="tafseer-ayah">${escapeHtml(a.text)} <span class="verse-num">${vNum}</span></div>
                     <div class="tafseer-text">
                         <i class="fas fa-book-open" style="color:var(--accent); margin-left:5px; font-size:0.8rem;"></i>
-                        ${tafseerText}
+                        ${escapeHtml(tafseerText)}
                     </div>
                 </div>`;
         });
@@ -951,7 +976,7 @@ function renderSurah(ayahs, num, tafseer = null, scrollToAyah = null) {
         }
         const isSelected = scrollToAyah == a.numberInSurah ? 'selected-ayah' : '';
         const vNum = a.numberInSurah.toLocaleString('ar-EG');
-        textHtml += `<span class="ayah-span ${isSelected}" id="ayah-${a.numberInSurah}" data-s="${num}" data-a="${a.numberInSurah}" data-ayah="${encodeURIComponent(a.text)}" style="cursor:pointer;">${text}<span class="verse-num">${vNum}</span>‌ </span>`;
+        textHtml += `<span class="ayah-span ${isSelected}" id="ayah-${a.numberInSurah}" data-s="${num}" data-a="${a.numberInSurah}" data-ayah="${encodeURIComponent(a.text)}" style="cursor:pointer;">${escapeHtml(text)}<span class="verse-num">${vNum}</span>‌ </span>`;
     });
 
     box.innerHTML = html + textHtml;
@@ -1372,6 +1397,8 @@ function initApp() {
 
 // --- NAVIGATION ---
 function navTo(id, pushHistory = true) {
+    const allowedPages = ['home','read','listen','azkar','dhikr','stories','qibla','names','hadith','juz','imsakiya','calendar','quiz','ramadan_duas','radio','greeting','settings'];
+    if (!allowedPages.includes(id)) id = 'home';
     window.scrollTo(0, 0);
     localStorage.setItem('last_active_page', id);
     document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
@@ -2282,10 +2309,7 @@ function playAdhan(prayerKey, prayerName, eventId) {
     stopCompetingAudioForAdhan();
     vibrateIfEnabled(ADHAN_VIBRATE_PATTERN);
 
-    let adhanSrc = localStorage.getItem('adhan_voice') || 'https://www.islamcan.com/audio/adhan/azan1.mp3';
-    if (adhanSrc === 'custom') {
-        adhanSrc = localStorage.getItem('custom_adhan_data') || 'https://www.islamcan.com/audio/adhan/azan1.mp3';
-    }
+    const adhanSrc = resolveAdhanSource(localStorage.getItem('adhan_voice'));
 
     const wakeLockEnabled = document.getElementById('wakelock-toggle').checked;
     const silentAudio = document.getElementById('silent-audio');
@@ -2324,11 +2348,7 @@ function playAdhan(prayerKey, prayerName, eventId) {
 function manualPlayAdhan() {
     if (localStorage.getItem('sound_enabled') === 'false') return;
     const adhanAudio = document.getElementById('adhan-audio');
-    let src = localStorage.getItem('adhan_voice') || 'https://www.islamcan.com/audio/adhan/azan1.mp3';
-
-    if (src === 'custom') {
-        src = localStorage.getItem('custom_adhan_data') || 'https://www.islamcan.com/audio/adhan/azan1.mp3';
-    }
+    const src = resolveAdhanSource(localStorage.getItem('adhan_voice'));
 
     if (activeAdhanPlayer) stopAdhanPlayback();
     stopCompetingAudioForAdhan();
@@ -2452,90 +2472,205 @@ function fmtTime(s) {
     return `${m}:${s < 10 ? '0' + s : s}`;
 }
 
-// Test reciter functionality (updated)
-function testReciter() {
-    // Use the improved testing function
-    testCurrentReciter();
+// Reciter connection test.
+// The old test used one detached Audio element and cleared its src while
+// onerror was still attached. Clearing src can itself fire an error, so a
+// successful/slow test could be followed by a false "تعذر الوصول" alert.
+// It also gave up after a single transient network failure. The probe below
+// checks the selected surah file with a tiny range request, retries it, and
+// only then falls back to an Audio metadata probe. Every probe settles once.
+let _reciterConnectionTestRunning = false;
+
+function reciterProbeFailure(kind, details = {}) {
+    const error = new Error(kind);
+    error.kind = kind;
+    Object.assign(error, details);
+    return error;
 }
 
-// Auto-test all reciters on page load
-function testAllReciters() {
-    const select = document.getElementById('reciter-select');
-    const options = Array.from(select.options);
-    let testedCount = 0;
-    let workingCount = 0;
+function describeReciterProbeFailure(error) {
+    const kind = error && error.kind;
+    if (kind === 'offline') return 'الجهاز نفسه أوفلاين دلوقتي، فالتلاوة مش هتوصل غير لما النت يرجع.';
+    if (kind === 'timeout') return 'الشبكة بطيئة أو خادم القارئ ما ردّش في الوقت المناسب.';
+    if (kind === 'http') return `خادم القارئ رد برقم ${error.status || 'غير معروف'} بدل ملف الصوت.`;
+    if (kind === 'bad-response') return 'الرد اللي وصل ما كانش ملف صوت؛ ممكن تكون شبكة وسيطة أو صفحة حجب.';
+    if (kind === 'decode') return 'وصل رد من الخادم، لكن المتصفح ما قدرش يقرأ ملف الصوت.';
+    if (kind === 'unsupported') return 'المتصفح ما قدرش يقرأ رابط أو صيغة ملف الصوت.';
+    if (kind === 'aborted') return 'محاولة الاتصال اتلغت قبل ما تكتمل.';
+    return 'الاتصال اتقطع أو خادم القارئ ما ردّش.';
+}
 
-    options.forEach((option, index) => {
-        setTimeout(() => {
-            let testUrl = `${option.value}001.mp3`;
+async function probeReciterWithFetch(url, timeoutMs) {
+    if (typeof fetch !== 'function' || typeof AbortController !== 'function') {
+        throw reciterProbeFailure('unsupported');
+    }
+    const controller = new AbortController();
+    let timedOut = false;
+    const timer = setTimeout(() => {
+        timedOut = true;
+        controller.abort();
+    }, timeoutMs);
+    let response;
+    try {
+        response = await fetch(url, {
+            method: 'GET',
+            headers: { Range: 'bytes=0-1023' },
+            cache: 'no-store',
+            credentials: 'omit',
+            referrerPolicy: 'no-referrer',
+            signal: controller.signal
+        });
+    } catch (error) {
+        if (timedOut || (error && error.name === 'AbortError')) {
+            throw reciterProbeFailure('timeout');
+        }
+        throw reciterProbeFailure('network');
+    } finally {
+        clearTimeout(timer);
+    }
 
-            console.log(`Testing: ${option.text} -> ${testUrl}`);
+    const cancelBody = () => {
+        try {
+            if (response.body && typeof response.body.cancel === 'function') {
+                response.body.cancel().catch(() => {});
+            }
+        } catch (e) { /* The headers already answered the connection test. */ }
+    };
+    if (!response.ok) {
+        cancelBody();
+        throw reciterProbeFailure('http', { status: response.status });
+    }
+    const contentType = String(response.headers.get('content-type') || '').toLowerCase();
+    cancelBody();
+    if (contentType && !contentType.includes('audio') && !contentType.includes('octet-stream')) {
+        throw reciterProbeFailure('bad-response', { contentType });
+    }
+    return true;
+}
 
-            fetch(testUrl, { method: 'HEAD' })
-                .then(response => {
-                    if (response.ok) {
-                        workingCount++;
-                        console.log(`✅ ${option.text} - Working perfectly`);
-                    } else {
-                        console.log(`❌ ${option.text} - Not available (${response.status})`);
-                    }
-                })
-                .catch(() => {
-                    console.log(`❌ ${option.text} - Connection failed`);
-                })
-                .finally(() => {
-                    testedCount++;
-                    if (testedCount === options.length) {
-                        console.log(`🎯 Reciter test completed: ${workingCount}/${options.length} working`);
-                        if (workingCount > 0) {
-                            console.log('🎉 Some reciters are working! The app should function properly.');
-                        } else {
-                            console.log('⚠️ No reciters are currently accessible. Check your internet connection.');
-                        }
-                    }
-                });
-        }, index * 300); // Stagger requests
+function probeReciterWithAudio(url, timeoutMs) {
+    return new Promise((resolve, reject) => {
+        const audio = new Audio();
+        let settled = false;
+        const cleanup = () => {
+            clearTimeout(timer);
+            // Detach handlers BEFORE clearing src: clearing it can fire an
+            // error event, which must never turn success into failure.
+            audio.onloadedmetadata = null;
+            audio.oncanplay = null;
+            audio.onerror = null;
+            try {
+                audio.pause();
+                audio.removeAttribute('src');
+                audio.load();
+            } catch (e) { /* Best-effort cleanup only. */ }
+        };
+        const finish = (fn, value) => {
+            if (settled) return;
+            settled = true;
+            cleanup();
+            fn(value);
+        };
+        const timer = setTimeout(() => {
+            finish(reject, reciterProbeFailure('timeout'));
+        }, timeoutMs);
+
+        audio.preload = 'metadata';
+        audio.muted = true;
+        audio.volume = 0;
+        audio.onloadedmetadata = () => finish(resolve, true);
+        audio.oncanplay = () => finish(resolve, true);
+        audio.onerror = () => {
+            const code = audio.error && audio.error.code;
+            const kind = code === 1 ? 'aborted'
+                : code === 2 ? 'network'
+                : code === 3 ? 'decode'
+                : 'unsupported';
+            finish(reject, reciterProbeFailure(kind, { mediaErrorCode: code || null }));
+        };
+        audio.src = url;
+        audio.load();
     });
 }
 
-// Quick reciter test for individual testing
-function testCurrentReciter() {
+async function probeReciterConnection(url, onRetry) {
+    const attempts = [
+        () => probeReciterWithFetch(url, 7000),
+        () => probeReciterWithFetch(url, 9000),
+        () => probeReciterWithAudio(url, 12000)
+    ];
+    const errors = [];
+    for (let i = 0; i < attempts.length; i++) {
+        try {
+            await attempts[i]();
+            return { attempt: i + 1, attempts: attempts.length };
+        } catch (error) {
+            errors.push(error);
+            if (i < attempts.length - 1) {
+                if (typeof onRetry === 'function') onRetry(i + 2, attempts.length, error);
+                await new Promise(resolve => setTimeout(resolve, 700 * (i + 1)));
+            }
+        }
+    }
+    // A concrete HTTP/bad-response answer explains the failure better than
+    // the generic media error browsers report for the fallback probe.
+    const finalError = errors.find(error => error && (error.kind === 'http' || error.kind === 'bad-response'))
+        || errors[errors.length - 1]
+        || reciterProbeFailure('network');
+    finalError.attempts = attempts.length;
+    throw finalError;
+}
+
+async function testCurrentReciter() {
+    if (_reciterConnectionTestRunning) return false;
     const btn = document.getElementById('btn-test-reciter');
-    if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> جاري...'; }
-
-    const reciterUrl = syncReciterSelects(document.getElementById('reciter-select').value);
+    const reciterSelect = document.getElementById('reciter-select');
+    const surahSelect = document.getElementById('surah-select-audio');
+    const reciterUrl = syncReciterSelects(reciterSelect ? reciterSelect.value : '');
     const reciterName = selectedReciterName();
-    const surahVal = document.getElementById('surah-select-audio').value || "1";
+    const parsedSurah = parseInt(surahSelect ? surahSelect.value : '1', 10);
+    const surahNumber = Number.isFinite(parsedSurah)
+        ? Math.min(114, Math.max(1, parsedSurah)) : 1;
+    const testUrl = `${reciterUrl}${String(surahNumber).padStart(3, '0')}.mp3`;
 
-    const surahPad = surahVal.toString().padStart(3, '0');
-    const testUrl = `${reciterUrl}${surahPad}.mp3`;
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        showAppAlert(`❌ تعذر اختبار القارئ ${reciterName}. ${describeReciterProbeFailure(reciterProbeFailure('offline'))}`);
+        return false;
+    }
 
-    // استخدام كائن الصوت للاختبار بدلاً من fetch لتجنب مشاكل CORS
-    const tempAudio = new Audio(testUrl);
-    tempAudio.volume = 0; // كتم الصوت أثناء الاختبار
-
-    const timeout = setTimeout(() => {
-        showAppAlert(`⚠️ القارئ ${reciterName} يستغرق وقتاً طويلاً للاستجابة.`);
-        tempAudio.src = "";
-        if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fas fa-check"></i> اختبار القارئ'; }
-    }, 8000);
-
-    tempAudio.onloadedmetadata = () => {
-        clearTimeout(timeout);
-        showAppAlert(`✅ القارئ ${reciterName} يعمل بنجاح!`);
-        tempAudio.src = "";
-        if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fas fa-check"></i> اختبار القارئ'; }
-    };
-
-    tempAudio.onerror = () => {
-        clearTimeout(timeout);
-        showAppAlert(`❌ تعذر الوصول إلى القارئ ${reciterName}.`);
-        if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fas fa-check"></i> اختبار القارئ'; }
-    };
+    const originalButtonHtml = btn ? btn.innerHTML : '';
+    _reciterConnectionTestRunning = true;
+    if (btn) {
+        btn.disabled = true;
+        btn.setAttribute('aria-busy', 'true');
+        btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> جاري اختبار الاتصال...';
+    }
+    try {
+        const result = await probeReciterConnection(testUrl, (attempt, attempts) => {
+            if (btn) {
+                btn.innerHTML = `<i class="fas fa-spinner fa-spin"></i> إعادة المحاولة (${attempt} من ${attempts})...`;
+            }
+        });
+        showAppAlert(result.attempt > 1
+            ? `✅ القارئ ${reciterName} يعمل بنجاح بعد إعادة المحاولة.`
+            : `✅ القارئ ${reciterName} يعمل بنجاح!`);
+        return true;
+    } catch (error) {
+        const attempts = error && error.attempts ? error.attempts : 3;
+        showAppAlert(`❌ تعذر الوصول إلى القارئ ${reciterName} بعد ${attempts} محاولات. ${describeReciterProbeFailure(error)} جرّب تاني بعد شوية، ولو المشكلة فضلت موجودة جرّب قارئ تاني أو شبكة تانية.`);
+        return false;
+    } finally {
+        _reciterConnectionTestRunning = false;
+        if (btn) {
+            btn.disabled = false;
+            btn.removeAttribute('aria-busy');
+            btn.innerHTML = originalButtonHtml || '<i class="fas fa-wifi" style="margin-left: 5px;"></i> اختبار اتصال القارئ';
+        }
+    }
 }
 
 function testReciter() {
-    testCurrentReciter();
+    return testCurrentReciter();
 }
 
 // Enhanced audio player with better error recovery
@@ -3369,7 +3504,7 @@ function showCustomDhikrList() {
 
     container.innerHTML = customDhikr.map((dhikr, index) => `
         <div style="display:flex; justify-content:space-between; align-items:center; padding:8px; background:var(--bg-body); border-radius:8px; margin-bottom:5px;">
-            <span style="font-size:0.8rem; flex: 1; text-align: right; margin-left: 10px;">${dhikr.text}</span>
+            <span style="font-size:0.8rem; flex: 1; text-align: right; margin-left: 10px;">${escapeHtml(dhikr.text)}</span>
             <div style="display: flex; gap: 5px;">
                 <button onclick="editCustomDhikr(${index})" style="background:var(--primary); color:#000; padding:4px 8px; font-size:0.7rem; border:none; border-radius:4px; cursor:pointer;"><i class="fas fa-edit"></i></button>
                 <button onclick="removeCustomDhikr(${index})" style="background:#f44336; color:#fff; padding:4px 8px; font-size:0.7rem; border:none; border-radius:4px; cursor:pointer;"><i class="fas fa-trash"></i></button>
@@ -3816,7 +3951,11 @@ function stopAdhanTest() {
 }
 function changeAdhanVoice(url) {
     stopAdhanTest();
-    localStorage.setItem('adhan_voice', url);
+    // Only the built-in muezzins (or the user's own uploaded file) may be
+    // stored; a tampered backup must not point the adhan at any URL.
+    const safe = (url === 'custom' && isSafeCustomAdhanData(localStorage.getItem('custom_adhan_data')))
+        ? 'custom' : (ADHAN_VOICE_URLS.has(url) ? url : DEFAULT_ADHAN_URL);
+    localStorage.setItem('adhan_voice', safe);
     const status = document.getElementById('adhan-test-status');
     if (status) status.textContent = 'اتحفظ صوت الأذان. دوس اختبار عشان تسمعه.';
     updateCustomAdhanUi();
@@ -4446,6 +4585,7 @@ function handleAdhanUpload(input) {
         reader.onload = function (e) {
             try {
                 const base64 = e.target.result;
+                if (!isSafeCustomAdhanData(base64)) throw new Error('unsafe audio data');
                 localStorage.setItem('custom_adhan_data', base64);
                 localStorage.setItem('custom_adhan_name', file.name);
 
@@ -4520,7 +4660,8 @@ function testAdhan() {
     if (activeAdhanPlayer) stopAdhanPlayback();
     stopCompetingAudioForAdhan();
     const selectedUrl = document.getElementById('adhan-voice-select').value;
-    let playUrl = selectedUrl === 'custom' ? localStorage.getItem('custom_adhan_data') : selectedUrl;
+    let playUrl = resolveAdhanSource(selectedUrl);
+    if (selectedUrl === 'custom' && !isSafeCustomAdhanData(localStorage.getItem('custom_adhan_data'))) playUrl = '';
     if (!playUrl) {
         if (status) status.textContent = 'ملف الأذان الخاص مش موجود. ارفعه تاني أو اختار مؤذن من القائمة.';
         showAppAlert('ملف الأذان الخاص مش موجود. ارفعه تاني أو اختار مؤذن من القائمة.');
@@ -5079,9 +5220,9 @@ function renderSearchResults(data, query) {
         const page = m.page || pageOfAyah(m.surah.number, m.numberInSurah);
         const juz = m.juz || juzOfAyah(m.surah.number, m.numberInSurah);
         html += `
-        <div class="card" onclick="loadSurahText(${m.surah.number}, ${m.numberInSurah})" style="cursor:pointer;">
+        <div class="card" onclick="loadSurahText(${Number(m.surah.number) || 1}, ${Number(m.numberInSurah) || 1})" style="cursor:pointer;">
             <div style="font-size:0.85rem; color:var(--accent); margin-bottom:8px; display:flex; justify-content:space-between; flex-wrap:wrap; gap:6px;">
-                <span>سورة ${m.surah.name}</span>
+                <span>سورة ${escapeHtml(m.surah.name)}</span>
                 <span>آية ${m.numberInSurah} • الجزء ${juz} • صفحة ${page}</span>
             </div>
             <div class="quran-text" style="font-size:1.1rem; line-height:1.8;">${highlightSearchText(cleanText, query)}</div>
@@ -5109,7 +5250,7 @@ function showAyahOptions(surahNum, ayahNum, ayahTextRaw) {
         <div style="background:var(--bg-card); border:2px solid var(--primary); border-radius:20px; width:100%; max-width:400px; text-align:center; overflow:hidden; box-shadow:0 0 20px rgba(0,0,0,0.5);">
             <div style="padding:20px; border-bottom:1px solid rgba(255,255,255,0.1);">
                 <h3 style="color:var(--primary); font-family:'Cairo'; margin:0 0 10px 0;">﴿ سورة ${sName} - آية ${ayahNum} ﴾</h3>
-                <p style="font-family:'Amiri', serif; font-size:1.3rem; color:var(--text-main); line-height:1.8; margin:0;">${ayahText}</p>
+                <p style="font-family:'Amiri', serif; font-size:1.3rem; color:var(--text-main); line-height:1.8; margin:0;">${escapeHtml(ayahText)}</p>
             </div>
             <div style="display:flex; flex-direction:column;">
                 <button onclick="saveBookmark(${surahNum}, ${ayahNum}); this.closest('div').parentElement.parentElement.remove(); showToast('تم حفظ العلامة بنجاح');" 
@@ -5172,7 +5313,7 @@ async function showAyahTafseer(surahNum, ayahNum) {
                     </div>
                     <div style="padding:20px; overflow-y:auto; font-family:'Amiri', serif; font-size:1.3rem; color:var(--text-main); line-height:1.8; text-align:justify;">
                         <h4 style="color:var(--accent); margin-top:0;">﴿ سورة ${sName} - آية ${ayahNum} ﴾</h4>
-                        ${tText}
+                        ${escapeHtml(tText)}
                     </div>
                 </div>
             `;
@@ -5420,6 +5561,7 @@ function setHomeThemeMode(mode) {
 }
 
 function changeTheme(t) {
+    if (!themesList.some(theme => theme.id === t)) t = 'light';
     document.documentElement.setAttribute('data-theme', t);
     localStorage.setItem('theme', t);
     updateThemeModeButtons(t);
@@ -5583,8 +5725,7 @@ function collectBackupData() {
     const data = {};
     for (let i = 0; i < localStorage.length; i++) {
         const k = localStorage.key(i);
-        if (!k || BACKUP_TRANSIENT_KEYS.includes(k)) continue;
-        if (BACKUP_CACHE_PREFIXES.some(p => k.startsWith(p))) continue;
+        if (!k || !BACKUP_ALLOWED_KEYS.has(k)) continue;
         const v = localStorage.getItem(k);
         if (v !== null) data[k] = v;
     }
@@ -5658,7 +5799,16 @@ function parseBackupFile(text) {
         ? parsed.data : parsed;
     const clean = {};
     Object.keys(data).forEach(k => {
-        if (BACKUP_ALLOWED_KEYS.has(k) && typeof data[k] === 'string') clean[k] = data[k];
+        const value = data[k];
+        if (!BACKUP_ALLOWED_KEYS.has(k) || typeof value !== 'string') return;
+        // Bound every restored value so a hostile backup cannot fill
+        // storage or smuggle an arbitrary adhan URL / audio payload.
+        const maxLength = k === 'custom_adhan_data' ? 4 * 1024 * 1024 : 1024 * 1024;
+        if (value.length > maxLength) return;
+        if (k === 'custom_adhan_data' && !isSafeCustomAdhanData(value)) return;
+        if (k === 'adhan_voice' && value !== 'custom' && !ADHAN_VOICE_URLS.has(value)) return;
+        if (k === 'audio_reciter' && !recitersList.some(r => r.url === value)) return;
+        clean[k] = value;
     });
     if (!Object.keys(clean).length) throw new Error('empty backup');
     return { clean, exportedAt: parsed.exportedAt || null };
@@ -5924,9 +6074,21 @@ function showHadith(index) {
 
 // --- ISLAMIC STORIES: list, search, reader, listen (TTS) ---
 function storyPlainText(html) {
-    const div = document.createElement('div');
-    div.innerHTML = html || '';
-    return (div.textContent || '').replace(/\s+/g, ' ').trim();
+    // Parse in an inert document so story markup can never run handlers
+    // or load resources just by being measured for reading time.
+    const doc = new DOMParser().parseFromString(String(html || ''), 'text/html');
+    return (doc.body.textContent || '').replace(/\s+/g, ' ').trim();
+}
+function sanitizeStoryHtml(html) {
+    const doc = new DOMParser().parseFromString(String(html || ''), 'text/html');
+    doc.querySelectorAll('script,style,iframe,object,embed,link,meta,form,input,button,a,img,video,audio,source').forEach(el => el.remove());
+    doc.body.querySelectorAll('*').forEach(el => {
+        [...el.attributes].forEach(attr => el.removeAttribute(attr.name));
+        if (!['P', 'BR', 'STRONG', 'B', 'EM', 'I'].includes(el.tagName)) {
+            el.replaceWith(...el.childNodes);
+        }
+    });
+    return doc.body.innerHTML;
 }
 function normalizeStorySearch(text) {
     return String(text || '')
@@ -6174,7 +6336,7 @@ function showStoryModal(title, content, lesson) {
                 </div>
                 <p class="story-speech-status" aria-live="polite"></p>
             </div>
-            <div id="story-content-text" class="story-reader-content">${content}</div>
+            <div id="story-content-text" class="story-reader-content">${sanitizeStoryHtml(content)}</div>
             <button type="button" class="story-reader-done">إغلاق القصة</button>
         </div>`;
     const close = () => {
@@ -6379,7 +6541,7 @@ function renderJuz(ayahs, juzNum) {
             const showBasmala = startsAtFirstAyah && currentSurah !== 1 && currentSurah !== 9;
             html += `
                 <div class="juz-surah-header">
-                    <h3 class="juz-surah-title">سورة ${surahName}</h3>
+                    <h3 class="juz-surah-title">سورة ${escapeHtml(surahName)}</h3>
                     ${startsAtFirstAyah ? '' : `<div class="juz-surah-start">من الآية ${a.numberInSurah.toLocaleString('ar-EG')}</div>`}
                     ${showBasmala ? '<div class="juz-basmala">بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ</div>' : ''}
                 </div>`;
@@ -6390,7 +6552,7 @@ function renderJuz(ayahs, juzNum) {
             text = removeBasmala(text);
         }
         const verseNumber = a.numberInSurah.toLocaleString('ar-EG');
-        html += `<span class="ayah-span juz-ayah" id="ayah-${currentSurah}-${a.numberInSurah}" data-s="${currentSurah}" data-a="${a.numberInSurah}" data-ayah="${encodeURIComponent(a.text)}">${text}<span class="verse-num">${verseNumber}</span> </span>`;
+        html += `<span class="ayah-span juz-ayah" id="ayah-${currentSurah}-${a.numberInSurah}" data-s="${currentSurah}" data-a="${a.numberInSurah}" data-ayah="${encodeURIComponent(a.text)}">${escapeHtml(text)}<span class="verse-num">${verseNumber}</span> </span>`;
     });
 
     html += '</div>';
@@ -6785,7 +6947,7 @@ function imsakiyaDownloadRows() {
 function downloadImsakiyaCsv() {
     const rows = imsakiyaDownloadRows();
     if (!rows) return;
-    const escapeCsv = value => `"${String(value).replace(/"/g, '""')}"`;
+    const escapeCsv = value => { const s = String(value ?? ''); const safe = /^[=+\-@\t\r]/.test(s.trimStart()) ? "'" + s : s; return `"${safe.replace(/"/g, '""')}"`; };
     const lines = [
         ['رمضان', 'اليوم', 'التاريخ الميلادي', 'الإمساك', 'الفجر', 'الشروق', 'الظهر', 'العصر', 'المغرب', 'العشاء'],
         ...rows.map(row => [row.ramadanDay, row.weekday, row.gregorianLabel,
@@ -6807,21 +6969,21 @@ function printImsakiya() {
     if (!rows) return;
     const title = document.getElementById('imsakiya-month-name')?.innerText || 'إمساكية شهر رمضان المبارك';
     const meta = App.imsakiyaMetaText || '';
-    const bodyRows = rows.map(row => `<tr><td>${row.ramadanDay}</td><td>${row.weekday}<br>${row.gregorianLabel}</td>`
-        + `<td>${row.Imsak}</td><td>${row.Fajr}</td><td>${row.Sunrise}</td><td>${row.Dhuhr}</td>`
-        + `<td>${row.Asr}</td><td>${row.Maghrib}</td><td>${row.Isha}</td></tr>`).join('');
-    const win = window.open('', '_blank');
+    const bodyRows = rows.map(row => `<tr><td>${escapeHtml(row.ramadanDay)}</td><td>${escapeHtml(row.weekday)}<br>${escapeHtml(row.gregorianLabel)}</td>`
+        + `<td>${escapeHtml(row.Imsak)}</td><td>${escapeHtml(row.Fajr)}</td><td>${escapeHtml(row.Sunrise)}</td><td>${escapeHtml(row.Dhuhr)}</td>`
+        + `<td>${escapeHtml(row.Asr)}</td><td>${escapeHtml(row.Maghrib)}</td><td>${escapeHtml(row.Isha)}</td></tr>`).join('');
+    const win = window.open('', '_blank', 'noopener');
     if (!win) {
         showAppAlert('المتصفح منع نافذة الطباعة. اسمح بالنوافذ المنبثقة أو نزّل الإمساكية صورة/CSV.');
         return;
     }
     win.document.write(`<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
-        <title>إمساكية رمضان ${App.imsakiyaHijriYear || ''}</title>
+        <title>إمساكية رمضان ${escapeHtml(App.imsakiyaHijriYear || '')}</title>
         <style>body{font-family:Arial,sans-serif;color:#123;padding:18px}h1{text-align:center;font-size:22px}
         p{text-align:center;color:#456}table{width:100%;border-collapse:collapse;font-size:14px}
         th,td{border:1px solid #9db8ad;padding:6px;text-align:center}th{background:#e7f5ee}
         tr:nth-child(even) td{background:#f7faf8}@media print{body{padding:0}}</style></head>
-        <body><h1>إمساكية شهر رمضان المبارك</h1><p>${title}</p><p>${meta}</p>
+        <body><h1>إمساكية شهر رمضان المبارك</h1><p>${escapeHtml(title)}</p><p>${escapeHtml(meta)}</p>
         <table><thead><tr><th>رمضان</th><th>اليوم والتاريخ</th><th>الإمساك</th><th>الفجر</th>
         <th>الشروق</th><th>الظهر</th><th>العصر</th><th>المغرب</th><th>العشاء</th></tr></thead>
         <tbody>${bodyRows}</tbody></table>
@@ -6917,7 +7079,7 @@ async function shareImsakiyaImage() {
 
 // --- FULL MONTH PRAYER TIMES DOWNLOAD ---
 function prayerMonthCsvLines(days, placeLabel, methodName) {
-    const escapeCsv = value => `"${String(value ?? '').replace(/"/g, '""')}"`;
+    const escapeCsv = value => { const s = String(value ?? ''); const safe = /^[=+\-@\t\r]/.test(s.trimStart()) ? "'" + s : s; return `"${safe.replace(/"/g, '""')}"`; };
     const plain = value => {
         const match = String(value || '').match(/(\d{1,2}):(\d{2})/);
         return match ? `${match[1].padStart(2, '0')}:${match[2]}` : '';
@@ -7955,7 +8117,7 @@ function showLevelCongratulation(levelTitle, levelIcon) {
                 <div style="font-size:0.75rem; color:#CBD5E1; margin-bottom:20px;">تطبيق النور الشامل</div>
 
                 <p style="color:#CBD5E1; font-size:0.9rem; margin-bottom:10px; font-family:'Cairo';">يَسر أسرة تطبيق النور أن تتقدم بخالص التهنئة للمثابر:</p>
-                <h2 style="color:#fff; font-family:'Cairo'; font-size:1.7rem; margin:10px 0; border-bottom:1px dashed #F5C451; display:inline-block; padding:0 20px;">${userName}</h2>
+                <h2 style="color:#fff; font-family:'Cairo'; font-size:1.7rem; margin:10px 0; border-bottom:1px dashed #F5C451; display:inline-block; padding:0 20px;">${escapeHtml(userName)}</h2>
 
                 <p style="color:#F8FAFC; font-size:0.95rem; line-height:1.6; margin:15px 0 25px; font-family:'Cairo';">
                     وذلك لارتقائه بجدارة وعلوّ همته إلى رتبة:
@@ -8564,11 +8726,11 @@ function renderNearestMosques(filter = '') {
         actions.className = 'mosque-actions';
         const directions = document.createElement('a');
         directions.href = `https://www.google.com/maps/dir/?api=1&destination=${mosque.lat},${mosque.lng}&travelmode=walking`;
-        directions.target = '_blank'; directions.rel = 'noopener';
+        directions.target = '_blank'; directions.rel = 'noopener noreferrer';
         directions.innerHTML = '<i class="fas fa-route"></i> الاتجاهات';
         const map = document.createElement('a');
         map.href = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mosque.name + ' ' + mosque.lat + ',' + mosque.lng)}`;
-        map.target = '_blank'; map.rel = 'noopener';
+        map.target = '_blank'; map.rel = 'noopener noreferrer';
         map.innerHTML = '<i class="fas fa-map-marked-alt"></i> الخريطة';
         actions.append(directions, map);
         body.appendChild(actions);

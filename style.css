@@ -3583,3 +3583,41 @@ html,body{overflow-x:clip}
 .prayer-alert-minutes{display:flex;align-items:center;gap:8px;color:var(--text-sec);font-size:.86rem}
 .prayer-alert-minutes select{width:auto;min-width:150px;margin:0;padding:9px 10px;border-radius:12px}
 @media (max-width:560px){.prayer-alert-row{align-items:flex-start;flex-direction:column}.prayer-alert-minutes{width:100%}.prayer-alert-minutes select{flex:1}}
+
+/* ===== v48: custom dhikr input and add button share one level ===== */
+.custom-dhikr-form{
+  display:flex;
+  align-items:stretch;
+  gap:10px;
+  margin-top:10px;
+  width:100%;
+}
+.custom-dhikr-form .custom-dhikr-input,
+.custom-dhikr-form .custom-dhikr-add{
+  box-sizing:border-box;
+  height:52px;
+  min-height:52px;
+  margin:0;
+  border-radius:12px;
+  font-family:var(--font-main);
+  font-size:1rem;
+  line-height:1.25;
+}
+.custom-dhikr-form .custom-dhikr-input{
+  flex:2 1 0;
+  width:auto;
+  min-width:0;
+  padding:0 14px;
+}
+.custom-dhikr-form .custom-dhikr-add{
+  flex:1 1 0;
+  width:auto;
+  min-width:0;
+  padding:0 12px;
+  white-space:nowrap;
+}
+@media (max-width:380px){
+  .custom-dhikr-form{gap:8px}
+  .custom-dhikr-form .custom-dhikr-input{padding-inline:11px}
+  .custom-dhikr-form .custom-dhikr-add{padding-inline:8px}
+}
