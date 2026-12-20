@@ -6,7 +6,7 @@
     <!-- Defence in depth: only the app's own code plus the pinned CDNs may
          run, and data may only go to the known Quran/prayer/map services.
          'unsafe-inline' is still required by the app's inline handlers. -->
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self' file:; script-src 'self' file: 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; style-src 'self' file: 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src 'self' file: data: https://fonts.gstatic.com https://cdnjs.cloudflare.com; img-src 'self' file: data: blob: https:; media-src 'self' file: data: blob: https:; connect-src 'self' file: https://api.aladhan.com https://api.alquran.cloud https://nominatim.openstreetmap.org https://mihrab-api.elghamri.se https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://*.mp3quran.net https://cdn.mp3quran.net https://www.islamcan.com https://archive.org https://*.qurango.net; worker-src 'self' file: blob:; child-src blob:; manifest-src 'self' file:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self' file:; script-src 'self' file: 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; style-src 'self' file: 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src 'self' file: data: https://fonts.gstatic.com https://cdnjs.cloudflare.com; img-src 'self' file: data: blob: https:; media-src 'self' file: data: blob: https:; connect-src 'self' file: https://api.aladhan.com https://api.alquran.cloud https://nominatim.openstreetmap.org https://mihrab-api.elghamri.se https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://*.mp3quran.net https://cdn.mp3quran.net https://www.islamcan.com https://archive.org https://*.qurango.net https://abacus.jasoncameron.dev; worker-src 'self' file: blob:; child-src blob:; manifest-src 'self' file:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'">
     <meta name="referrer" content="no-referrer">
     <script>
         // First visit: white daytime theme. A saved choice is applied before
@@ -59,7 +59,7 @@
             window.__deferredInstallPrompt = event;
         });
     </script>
-    <link rel="stylesheet" href="style.css?v=59">
+    <link rel="stylesheet" href="style.css?v=60">
 </head>
 
 <body>
@@ -2143,6 +2143,11 @@
                     </div>
                 </div>
 
+                <div class="card" style="margin-top:15px;">
+                    <h3 style="font-family:'Cairo'; color:var(--primary); font-size:1rem; margin-bottom:8px;"><i class="fas fa-shield-alt"></i> الخصوصية</h3>
+                    <p style="font-size:0.82rem; color:var(--text-sec); line-height:1.7; margin:0;">بياناتك الشخصية محفوظة على جهازك. التطبيق بيبعت عدّاً مجهولاً مرة واحدة عند أول فتح ومرة عند التثبيت عشان نعرف عدد المستخدمين تقريباً، من غير اسم أو بيانات شخصية.</p>
+                </div>
+
                 <!-- Action Buttons -->
                 <div style="margin-top:15px; display:flex; flex-direction:column; gap:10px;">
                     <button onclick="showAboutApp()" class="secondary" style="display:flex; align-items:center; justify-content:center; gap:8px; width:100%; background:rgba(212,175,55,0.08) !important; border:1px solid rgba(212,175,55,0.2) !important; color:var(--primary) !important;">
@@ -2238,7 +2243,7 @@
     <audio id="adhan-audio" preload="none"></audio>
     <audio id="silent-audio" preload="none" loop src="data:audio/mp3;base64,//NExAAAAANIAAAAAExBTUUzLjEwMKqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq"></audio>
 
-    <script src="app.js?v=59" defer></script>
+    <script src="app.js?v=60" defer></script>
 </body>
 
 </html>

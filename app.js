@@ -9904,6 +9904,62 @@ function rememberInstalledApp(installed) {
     } catch (e) { /* storage unavailable */ }
 }
 appInstallDetected = isStandaloneApp() || readStoredInstalledApp();
+
+// Anonymous public counters (no account, key, name, or personal data).
+// Each browser profile is counted once for a visit and once for an
+// install; the local flags are written only after the counter service
+// confirms the increment, so an offline first open is retried later.
+// Anyone who knows these public counter URLs can read or increment
+// them, so the totals are an approximate guide, not official analytics.
+const PUBLIC_COUNTER_BASE = 'https://abacus.jasoncameron.dev/hit/ehabamr062-ux.github.io/';
+const PUBLIC_COUNTERS = {
+    visits: { key: 'al-noor-visits', storageKey: 'public_counter_visit_counted_v1' },
+    installs: { key: 'al-noor-installs', storageKey: 'public_counter_install_counted_v1' }
+};
+const publicCounterInFlight = {};
+function publicCountersAllowed() {
+    return window.location.hostname === 'ehabamr062-ux.github.io'
+        && navigator.onLine !== false
+        && navigator.doNotTrack !== '1'
+        && window.doNotTrack !== '1';
+}
+async function countPublicCounterOnce(kind) {
+    const counter = PUBLIC_COUNTERS[kind];
+    if (!counter || !publicCountersAllowed()) return false;
+    if (publicCounterInFlight[kind]) return publicCounterInFlight[kind];
+
+    publicCounterInFlight[kind] = (async () => {
+        try {
+            if (localStorage.getItem(counter.storageKey) === '1') return false;
+        } catch (e) {
+            // Without storage we cannot deduplicate this browser, so do
+            // not risk counting the same person on every open.
+            return false;
+        }
+        try {
+            const response = await fetch(PUBLIC_COUNTER_BASE + counter.key, {
+                method: 'GET',
+                cache: 'no-store',
+                credentials: 'omit',
+                referrerPolicy: 'no-referrer',
+                keepalive: true
+            });
+            if (!response.ok) return false;
+            const data = await response.json();
+            if (!data || !Number.isFinite(Number(data.value))) return false;
+            try { localStorage.setItem(counter.storageKey, '1'); } catch (e) { /* counted; retry may recount */ }
+            return true;
+        } catch (e) {
+            return false;
+        }
+    })().finally(() => { delete publicCounterInFlight[kind]; });
+
+    return publicCounterInFlight[kind];
+}
+function setupPublicCounters() {
+    void countPublicCounterOnce('visits');
+    if (isStandaloneApp()) void countPublicCounterOnce('installs');
+}
 function installedRelatedAppsResultIsAuthoritative() {
     const ua = navigator.userAgent || '';
     if (/Android/i.test(ua)) return true;
@@ -9913,6 +9969,7 @@ function installedRelatedAppsResultIsAuthoritative() {
 async function detectInstalledApp() {
     if (isStandaloneApp()) {
         rememberInstalledApp(true);
+        void countPublicCounterOnce('installs');
         return true;
     }
     if (installDetectionPromise) return installDetectionPromise;
@@ -9921,6 +9978,7 @@ async function detectInstalledApp() {
         try {
             const apps = await navigator.getInstalledRelatedApps();
             const installed = Array.isArray(apps) && apps.some(app => app && app.platform === 'webapp');
+            if (installed) void countPublicCounterOnce('installs');
             // Chrome on Android can tell us even when the link is opened in
             // the browser instead of from the installed app icon. An empty
             // result there also means the app was uninstalled, so clear any
@@ -9990,6 +10048,7 @@ async function scheduleInstallBanner() {
     installBannerTimer = setTimeout(showInstallBanner, 900);
 }
 function setupInstallPrompt() {
+    setupPublicCounters();
     deferredInstallPrompt = deferredInstallPrompt || window.__deferredInstallPrompt || null;
     window.addEventListener('beforeinstallprompt', event => {
         event.preventDefault();
@@ -10000,6 +10059,7 @@ function setupInstallPrompt() {
     });
     window.addEventListener('appinstalled', () => {
         rememberInstalledApp(true);
+        void countPublicCounterOnce('installs');
         deferredInstallPrompt = null;
         window.__deferredInstallPrompt = null;
         hideInstallBanner();

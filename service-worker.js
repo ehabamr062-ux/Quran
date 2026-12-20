@@ -1,6 +1,6 @@
 // Bump this version (and the ?v= numbers in index.html) with every release,
 // otherwise users keep getting the old cached copy.
-const CACHE_NAME = 'al-noor-cache-v59';
+const CACHE_NAME = 'al-noor-cache-v60';
 // Downloaded surah audio survives app updates in its own cache; it is
 // only ever filled by the user's explicit download button.
 const AUDIO_CACHE = 'al-noor-audio-v1';
@@ -115,6 +115,10 @@ self.addEventListener('fetch', event => {
     // Location searches carry precise coordinates in the URL: never
     // persist them in Cache Storage on a shared device.
     if (url.hostname === 'nominatim.openstreetmap.org') return;
+
+    // Public visit/install counters must reach the network directly and
+    // must never be answered from (or written to) Cache Storage.
+    if (url.hostname === 'abacus.jasoncameron.dev') return;
 
     // External libraries/fonts/APIs: network-first so answers stay fresh,
     // with the last saved copy served offline (prayer times, occasions,
