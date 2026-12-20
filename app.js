@@ -342,7 +342,7 @@ const ensureHtml2Canvas = () => (typeof html2canvas !== 'undefined')
     ? Promise.resolve() : loadScriptOnce('https://html2canvas.hertzen.com/dist/html2canvas.min.js');
 // Full mushaf data (1.38MB) loads only when reading/searching/juz is opened.
 const ensureQuranData = () => (typeof QURAN_DATA !== 'undefined')
-    ? Promise.resolve() : loadScriptOnce('quran_data.js?v=46');
+    ? Promise.resolve() : loadScriptOnce('quran_data.js?v=47');
 
 // --- ALADHAN API: prayer times, Hijri dates, occasions, imsakiya ---
 // One explicit calendar method everywhere (Umm al-Qura, UAQ) so the home
@@ -1252,6 +1252,8 @@ function initApp() {
     document.getElementById('wakelock-toggle').checked = wakeLockEnabled === 'true';
     updateBackgroundStatus();
     updatePreNotifyStatus();
+    renderPrayerAlertsUI();
+    updateManualCityUI();
     // Browsers require a user gesture for wake lock/silent audio, so a
     // saved-on setting is activated on first interaction in unlockAudio().
 
@@ -1427,6 +1429,189 @@ function testNotification() { testLocalNotification(); }
 const PRAYER_TIME_KEYS = ['Fajr', 'Sunrise', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'];
 const PRAYER_ADHAN_KEYS = ['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'];
 const PRAYER_NAMES_AR = { Fajr: 'الفجر', Sunrise: 'الشروق', Dhuhr: 'الظهر', Asr: 'العصر', Maghrib: 'المغرب', Isha: 'العشاء' };
+
+
+// --- MANUAL CITY + PER-PRAYER ALERTS ---
+// Manual city wins over GPS for prayer times/imsakiya/qibla angle until
+// the user explicitly switches back to the device location. This is the
+// escape hatch when GPS is wrong, denied, or the user is travelling.
+const MANUAL_CITIES = [
+    ['cairo','القاهرة، مصر',30.0444,31.2357],['giza','الجيزة، مصر',30.0131,31.2089],
+    ['alexandria','الإسكندرية، مصر',31.2001,29.9187],['mansoura','المنصورة، مصر',31.0409,31.3785],
+    ['tanta','طنطا، مصر',30.7865,31.0004],['zagazig','الزقازيق، مصر',30.5877,31.5020],
+    ['ismailia','الإسماعيلية، مصر',30.5965,32.2715],['portsaid','بورسعيد، مصر',31.2653,32.3019],
+    ['suez','السويس، مصر',29.9668,32.5498],['damietta','دمياط، مصر',31.4175,31.8144],
+    ['kafr-elsheikh','كفر الشيخ، مصر',31.1107,30.9388],['damanhour','دمنهور، مصر',31.0341,30.4682],
+    ['shibin','شبين الكوم، مصر',30.5549,31.0076],['banha','بنها، مصر',30.4667,31.1833],
+    ['fayoum','الفيوم، مصر',29.3084,30.8428],['beni-suef','بني سويف، مصر',29.0661,31.0994],
+    ['minya','المنيا، مصر',28.1099,30.7503],['asyut','أسيوط، مصر',27.1809,31.1837],
+    ['sohag','سوهاج، مصر',26.5570,31.6948],['qena','قنا، مصر',26.1642,32.7160],
+    ['luxor','الأقصر، مصر',25.6872,32.6396],['aswan','أسوان، مصر',24.0889,32.8998],
+    ['hurghada','الغردقة، مصر',27.2579,33.8116],['sharm','شرم الشيخ، مصر',27.9158,34.3300],
+    ['arish','العريش، مصر',31.1325,33.7984],['matrouh','مرسى مطروح، مصر',31.3543,27.2373],
+    ['makkah','مكة المكرمة، السعودية',21.3891,39.8579],['madinah','المدينة المنورة، السعودية',24.5247,39.5692],
+    ['riyadh','الرياض، السعودية',24.7136,46.6753],['jeddah','جدة، السعودية',21.4858,39.1925],
+    ['dammam','الدمام، السعودية',26.4207,50.0888],['dubai','دبي، الإمارات',25.2048,55.2708],
+    ['abudhabi','أبوظبي، الإمارات',24.4539,54.3773],['doha','الدوحة، قطر',25.2854,51.5310],
+    ['kuwait','مدينة الكويت، الكويت',29.3759,47.9774],['manama','المنامة، البحرين',26.2285,50.5860],
+    ['muscat','مسقط، عُمان',23.5880,58.3829],['amman','عمّان، الأردن',31.9454,35.9284],
+    ['jerusalem','القدس، فلسطين',31.7683,35.2137],['gaza','غزة، فلسطين',31.5017,34.4668],
+    ['beirut','بيروت، لبنان',33.8938,35.5016],['damascus','دمشق، سوريا',33.5138,36.2765],
+    ['baghdad','بغداد، العراق',33.3152,44.3661],['sanaa','صنعاء، اليمن',15.3694,44.1910],
+    ['khartoum','الخرطوم، السودان',15.5007,32.5599],['tripoli','طرابلس، ليبيا',32.8966,13.1938],
+    ['tunis','تونس، تونس',36.8065,10.1815],['algiers','الجزائر، الجزائر',36.7538,3.0588],
+    ['rabat','الرباط، المغرب',34.0209,-6.8416],['casablanca','الدار البيضاء، المغرب',33.5731,-7.5898],
+    ['istanbul','إسطنبول، تركيا',41.0082,28.9784],['london','لندن، بريطانيا',51.5074,-0.1278],
+    ['paris','باريس، فرنسا',48.8566,2.3522],['berlin','برلين، ألمانيا',52.5200,13.4050],
+    ['newyork','نيويورك، أمريكا',40.7128,-74.0060],['toronto','تورونتو، كندا',43.6532,-79.3832],
+    ['kualalumpur','كوالالمبور، ماليزيا',3.1390,101.6869],['jakarta','جاكرتا، إندونيسيا',-6.2088,106.8456]
+].map(([id, name, lat, lng]) => ({ id, name, lat, lng }));
+
+function getManualCity() {
+    try {
+        const saved = JSON.parse(localStorage.getItem('manual_city') || 'null');
+        if (!saved) return null;
+        const city = MANUAL_CITIES.find(c => c.id === saved.id);
+        if (city) return city;
+        if (Number.isFinite(Number(saved.lat)) && Number.isFinite(Number(saved.lng)) && saved.name) {
+            return { id: String(saved.id || 'custom'), name: String(saved.name), lat: Number(saved.lat), lng: Number(saved.lng) };
+        }
+    } catch (e) { }
+    return null;
+}
+function currentPlaceLabel() {
+    const city = getManualCity();
+    if (city) return 'المواقيت حسب مدينة ' + city.name + ' (اختيار يدوي)';
+    return localStorage.getItem('user_location')
+        ? 'المواقيت حسب موقعك المحفوظ'
+        : 'المواقيت حسب القاهرة افتراضياً — اختار مدينتك يدوياً أو حدّد موقعك';
+}
+function saveDeviceLocation() {
+    // Qibla/mosques may use the real device spot for their own job, but
+    // they must not silently replace a manually chosen prayer city.
+    if (!getManualCity()) localStorage.setItem('user_location', JSON.stringify(App.location));
+}
+function populateManualCitySelect() {
+    const select = document.getElementById('manual-city-select');
+    if (!select || select.options.length > 1) return;
+    MANUAL_CITIES.forEach(city => {
+        const opt = document.createElement('option');
+        opt.value = city.id;
+        opt.textContent = city.name;
+        select.appendChild(opt);
+    });
+}
+function updateManualCityUI() {
+    populateManualCitySelect();
+    const city = getManualCity();
+    const select = document.getElementById('manual-city-select');
+    if (select) select.value = city ? city.id : '';
+    const status = document.getElementById('manual-city-status');
+    if (status) status.textContent = city
+        ? 'المدينة اليدوية مفعّلة: ' + city.name + '. المواقيت والإمساكية وزاوية القبلة عليها، والموقع التلقائي مش هيغيّرها.'
+        : 'مفيش مدينة يدوية. المواقيت حسب موقع الجهاز لو سمحت بيه، أو القاهرة افتراضياً.';
+    const locStatus = document.getElementById('location-status');
+    if (locStatus) locStatus.innerText = currentPlaceLabel();
+}
+function applyPrayerLocation(lat, lng) {
+    App.location = { lat: Number(lat), lng: Number(lng) };
+    App.qiblaOffset = calculateQibla(App.location.lat, App.location.lng);
+    updateManualCityUI();
+    fetchPrayers();
+    if (App.imsakiyaRows && App.imsakiyaRows.length) initImsakiya();
+}
+function changeManualCity(id) {
+    if (!id) { clearManualCity(); return; }
+    const city = MANUAL_CITIES.find(c => c.id === id);
+    if (!city) return;
+    localStorage.setItem('manual_city', JSON.stringify(city));
+    localStorage.setItem('user_location', JSON.stringify({ lat: city.lat, lng: city.lng }));
+    applyPrayerLocation(city.lat, city.lng);
+    showToast('المواقيت بقت حسب ' + city.name);
+}
+function clearManualCity() {
+    const had = !!getManualCity();
+    localStorage.removeItem('manual_city');
+    updateManualCityUI();
+    if (had) showToast('اتلغت المدينة اليدوية. دوس «استخدم موقع الجهاز» أو اختار مدينة تانية.');
+}
+async function useDeviceLocationForPrayers() {
+    const status = document.getElementById('manual-city-status');
+    try {
+        if (status) status.textContent = 'هيظهر طلب السماح بالموقع، اختار «السماح»...';
+        const pos = await requestCurrentLocation();
+        localStorage.removeItem('manual_city');
+        const lat = Number(pos.coords.latitude.toFixed(6));
+        const lng = Number(pos.coords.longitude.toFixed(6));
+        localStorage.setItem('user_location', JSON.stringify({ lat, lng }));
+        applyPrayerLocation(lat, lng);
+        showToast('المواقيت بقت حسب موقع جهازك الحالي');
+    } catch (err) {
+        updateManualCityUI();
+        if (isLocationPermissionDenied(err)) {
+            await showAppAlert(locationPermissionHelpText('عشان المواقيت تتحسب على مكانك الحالي'), { title: 'صلاحية الموقع' });
+        } else {
+            showToast('تعذر تحديد موقعك دلوقتي. اختار مدينتك يدوياً من القائمة.', 4000);
+        }
+    }
+}
+
+// Per-prayer alert settings: each of the five prayers can be switched
+// off on its own (no adhan notification, no pre-alert, no automatic
+// in-page adhan) and can have its own "minutes before" pre-alert.
+const PRAYER_ALERT_MINUTES = [0, 5, 10, 15, 30, 45, 60];
+function getPrayerAlertSettings() {
+    let saved = {};
+    try { saved = JSON.parse(localStorage.getItem('prayer_alert_settings') || '{}') || {}; } catch (e) { }
+    const settings = {};
+    PRAYER_ADHAN_KEYS.forEach(key => {
+        const item = saved[key] || {};
+        const minutes = PRAYER_ALERT_MINUTES.includes(Number(item.preMinutes)) ? Number(item.preMinutes) : 15;
+        settings[key] = { enabled: item.enabled !== false, preMinutes: minutes };
+    });
+    return settings;
+}
+function isPrayerAlertEnabled(key) {
+    return getPrayerAlertSettings()[key]?.enabled !== false;
+}
+function renderPrayerAlertsUI() {
+    const box = document.getElementById('prayer-alerts-list');
+    if (!box) return;
+    const settings = getPrayerAlertSettings();
+    box.innerHTML = PRAYER_ADHAN_KEYS.map(key => `
+        <div class="prayer-alert-row">
+            <label class="prayer-alert-name">
+                <input type="checkbox" data-prayer-alert="${key}" ${settings[key].enabled ? 'checked' : ''}
+                    onchange="changePrayerAlert('${key}')" aria-label="تنبيه ${PRAYER_NAMES_AR[key]}">
+                <span>${PRAYER_NAMES_AR[key]}</span>
+            </label>
+            <label class="prayer-alert-minutes">قبلها
+                <select data-prayer-alert-minutes="${key}" onchange="changePrayerAlert('${key}')"
+                    ${settings[key].enabled ? '' : 'disabled'} aria-label="تنبيه قبل ${PRAYER_NAMES_AR[key]} بكام دقيقة">
+                    ${PRAYER_ALERT_MINUTES.map(m => `<option value="${m}" ${m === settings[key].preMinutes ? 'selected' : ''}>${m === 0 ? 'من غير تنبيه قبلها' : m + ' دقيقة'}</option>`).join('')}
+                </select>
+            </label>
+        </div>`).join('');
+}
+async function changePrayerAlert(key) {
+    const settings = getPrayerAlertSettings();
+    const toggle = document.querySelector(`[data-prayer-alert="${key}"]`);
+    const minutesSel = document.querySelector(`[data-prayer-alert-minutes="${key}"]`);
+    settings[key] = {
+        enabled: toggle ? !!toggle.checked : true,
+        preMinutes: minutesSel ? Number(minutesSel.value) : settings[key].preMinutes
+    };
+    localStorage.setItem('prayer_alert_settings', JSON.stringify(settings));
+    renderPrayerAlertsUI();
+    if (typeof Notification !== 'undefined' && Notification.permission === 'granted'
+        && typeof Notifier !== 'undefined' && App.prayerData) {
+        await Notifier.schedulePrayerNotifications();
+    }
+    updatePreNotifyStatus();
+    showToast(settings[key].enabled
+        ? 'تنبيه ' + PRAYER_NAMES_AR[key] + ' شغال' + (settings[key].preMinutes ? ' وقبلها بـ' + settings[key].preMinutes + ' دقيقة' : '')
+        : 'تنبيه ' + PRAYER_NAMES_AR[key] + ' اتقفل لوحده');
+}
 
 function parsePrayerClock(value) {
     const match = String(value || '').trim().match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?/);
@@ -1733,13 +1918,16 @@ function initPrayerTimes() {
     let savedLoc = null;
     try { savedLoc = JSON.parse(localStorage.getItem('user_location')); } catch (e) { }
     const statusEl = document.getElementById('location-status');
-    if (savedLoc && Number.isFinite(Number(savedLoc.lat)) && Number.isFinite(Number(savedLoc.lng))) {
+    const manualCity = getManualCity();
+    if (manualCity) {
+        App.location = { lat: manualCity.lat, lng: manualCity.lng };
+        App.qiblaOffset = calculateQibla(App.location.lat, App.location.lng);
+    } else if (savedLoc && Number.isFinite(Number(savedLoc.lat)) && Number.isFinite(Number(savedLoc.lng))) {
         App.location = { lat: Number(savedLoc.lat), lng: Number(savedLoc.lng) };
         App.qiblaOffset = calculateQibla(App.location.lat, App.location.lng);
-        if (statusEl) statusEl.innerText = 'المواقيت حسب موقعك المحفوظ';
-    } else if (statusEl) {
-        statusEl.innerText = 'المواقيت حسب القاهرة افتراضياً — حدّد موقعك لو إنت في مدينة تانية';
     }
+    if (statusEl) statusEl.innerText = currentPlaceLabel();
+    updateManualCityUI();
     fetchPrayers();
 
     // Do not prompt for location on app startup: an early denial is
@@ -1748,8 +1936,9 @@ function initPrayerTimes() {
     // was already granted; otherwise wait for the user's own tap on
     // qibla or nearest mosques.
     watchLocationPermission();
+    if (manualCity) return; // manual city must not be overridden by GPS
     getLocationPermissionState().then(state => {
-        if (state !== 'granted') return;
+        if (state !== 'granted' || getManualCity()) return;
         return requestCurrentLocation().then(pos => {
             const nextLocation = {
                 lat: Number(pos.coords.latitude.toFixed(6)),
@@ -1758,7 +1947,7 @@ function initPrayerTimes() {
             const moved = Math.abs(nextLocation.lat - App.location.lat) > 0.0005
                 || Math.abs(nextLocation.lng - App.location.lng) > 0.0005;
             App.location = nextLocation;
-            localStorage.setItem('user_location', JSON.stringify(App.location));
+            saveDeviceLocation();
             App.qiblaOffset = calculateQibla(App.location.lat, App.location.lng);
             const el = document.getElementById('location-status');
             if (el) el.innerText = 'المواقيت حسب موقعك الحالي';
@@ -1908,7 +2097,7 @@ function startCountdown() {
         // throttled tab), never a late blast when opening the app later.
         events.forEach(event => {
             const diff = now.getTime() - event.at;
-            if (diff >= 0 && diff < 120000) playAdhan(event.key, PRAYER_NAMES_AR[event.key], event.id);
+            if (diff >= 0 && diff < 120000 && isPrayerAlertEnabled(event.key)) playAdhan(event.key, PRAYER_NAMES_AR[event.key], event.id);
         });
 
         const nextEvent = events.find(event => event.at > now.getTime());
@@ -2048,7 +2237,7 @@ function checkAdhanDueNow() {
         for (const key of PRAYER_ADHAN_KEYS) {
             const at = prayerInstantMs(dayData, key);
             const diff = now - at;
-            if (Number.isFinite(at) && diff >= 0 && diff < 120000) {
+            if (Number.isFinite(at) && diff >= 0 && diff < 120000 && isPrayerAlertEnabled(key)) {
                 playAdhan(key, PRAYER_NAMES_AR[key], `${prayerDataDateKey(dayData)}_${key}`);
                 return true;
             }
@@ -3423,7 +3612,7 @@ async function togglePreNotify() {
     }
     updatePreNotifyStatus();
     updateNotifyStatusUI();
-    showToast('تنبيه قبل الصلاة مفعّل قبل كل صلاة بـ15 دقيقة');
+    showToast('تنبيه قبل الصلاة مفعّل حسب دقائق كل صلاة اللي اخترتها');
 }
 
 let wakeLock = null;
@@ -4033,6 +4222,7 @@ const Notifier = {
             { key: 'Isha', name: '🌃 أذان العشاء' }
         ];
         const preNotify = localStorage.getItem('pre_notify') !== 'false';
+        const alertSettings = getPrayerAlertSettings();
         const days = [
             { data: App.prayerData, suffix: '' },
             { data: App.tomorrowPrayerData, suffix: '_tomorrow' }
@@ -4048,6 +4238,7 @@ const Notifier = {
                 if (seq !== this._prayerScheduleSeq) return scheduled;
                 const fireAt = prayerInstantMs(day.data, p.key);
                 if (!Number.isFinite(fireAt)) continue;
+                if (!alertSettings[p.key].enabled) continue; // this prayer alone is off
                 const soundEnabled = localStorage.getItem('sound_enabled') !== 'false';
                 if (fireAt > Date.now()) {
                     await this.schedule(
@@ -4059,10 +4250,11 @@ const Notifier = {
                     );
                     scheduled++;
                 }
-                if (preNotify && fireAt > Date.now()) {
-                    const preAt = fireAt - 15 * 60000;
+                const preMinutes = alertSettings[p.key].preMinutes;
+                if (preNotify && preMinutes > 0 && fireAt > Date.now()) {
+                    const preAt = fireAt - preMinutes * 60000;
                     const preTitle = `⏰ تنبيه — ${p.name}`;
-                    const preBody = `بعد 15 دقيقة ${p.name.replace(/[🌙☀️🌤️🌅🌃]/g, '').trim()} — استعد للصلاة`;
+                    const preBody = `بعد ${preMinutes} دقيقة ${p.name.replace(/[🌙☀️🌤️🌅🌃]/g, '').trim()} — استعد للصلاة`;
                     if (preAt > Date.now()) {
                         await this.schedule(
                             `pre_${p.key}${day.suffix}`,
@@ -4075,7 +4267,7 @@ const Notifier = {
                         // Enabled inside the last 15 minutes: notify now,
                         // once per prayer event, instead of silently
                         // skipping this prayer.
-                        const sentKey = 'pre_notify_sent_' + prayerDataDateKey(day.data) + '_' + p.key;
+                        const sentKey = 'pre_notify_sent_' + prayerDataDateKey(day.data) + '_' + p.key + '_' + preMinutes;
                         if (localStorage.getItem(sentKey) !== String(fireAt)) {
                             localStorage.setItem(sentKey, String(fireAt));
                             await this.showNow('تطبيق النور — ' + preTitle, preBody, {
@@ -5382,7 +5574,7 @@ const BACKUP_ALLOWED_KEYS = new Set([
     'daily_dhikr', 'daily_dhikr_date', 'design_v8', 'dhikr_v2', 'font_size',
     'hijri_adj', 'khatma_mode_advanced', 'khatma_today_checks', 'last_active_page',
     'last_backup_at', 'last_reached_level', 'playback_speed', 'prayer_method',
-    'prayer_school', 'pre_notify', 'quran_font_size', 'repeat_surah',
+    'manual_city', 'prayer_alert_settings', 'prayer_school', 'pre_notify', 'quran_font_size', 'repeat_surah',
     'sound_enabled', 'theme', 'total_dhikr', 'total_dhikr_count',
     'total_quiz_score', 'user_location', 'wakelock_enabled'
 ]);
@@ -6267,9 +6459,7 @@ function renderImsakiyaDays(days, options) {
             : 'الهيئة المصرية العامة للمساحة (مصر)';
         const tz = (days[0].meta && days[0].meta.timezone) || '';
         const tzLabel = tz === 'Africa/Cairo' ? 'توقيت القاهرة' : (tz ? `توقيت ${tz}` : '');
-        const placeLabel = options.hasSavedLocation
-            ? 'المواقيت حسب موقعك المحفوظ'
-            : 'المواقيت حسب القاهرة (الموقع الافتراضي)، حدّد موقعك لو إنت في مدينة تانية';
+        const placeLabel = currentPlaceLabel();
         metaEl.innerText = [placeLabel, methodName, tzLabel, options.sourceLabel].filter(Boolean).join(' • ');
     }
 
@@ -6640,11 +6830,12 @@ function printImsakiya() {
     win.document.close();
 }
 
-async function downloadImsakiyaImage() {
-    if (!imsakiyaDownloadRows()) return;
-    try { await ensureHtml2Canvas(); } catch (e) { showAppAlert('تعذر تحميل مكتبة حفظ الصورة، تأكد من الإنترنت أو نزّلها CSV'); return; }
+
+async function createImsakiyaImageBlob() {
+    if (!imsakiyaDownloadRows()) return null;
+    try { await ensureHtml2Canvas(); } catch (e) { showAppAlert('تعذر تحميل مكتبة حفظ الصورة، تأكد من الإنترنت أو نزّلها CSV'); return null; }
     const element = document.querySelector('#p-imsakiya .card');
-    if (!element) return;
+    if (!element) return null;
     const actions = element.querySelector('.imsakiya-actions');
     const navBtns = element.querySelectorAll('.secondary');
     const scrollContainer = element.querySelector('.imsakiya-scroll');
@@ -6670,18 +6861,152 @@ async function downloadImsakiyaImage() {
             backgroundColor: getComputedStyle(document.body).getPropertyValue('--bg-card') || '#ffffff',
             useCORS: true
         });
-        const link = document.createElement('a');
-        link.download = `imsakiya-ramadan-${App.imsakiyaHijriYear || ''}.png`;
-        link.href = canvas.toDataURL('image/png');
-        link.click();
-        showToast('تم تنزيل الإمساكية كصورة');
-    } catch (err) {
-        showAppAlert('حدث خطأ أثناء حفظ الصورة، جرّب تنزيل CSV أو الطباعة');
-        console.error(err);
+        return await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
     } finally {
         restore();
     }
 }
+
+function imsakiyaImageFileName() {
+    const city = getManualCity();
+    return `imsakiya-ramadan-${App.imsakiyaHijriYear || ''}${city ? '-' + city.id : ''}.png`;
+}
+
+async function downloadImsakiyaImage() {
+    try {
+        const blob = await createImsakiyaImageBlob();
+        if (!blob) return;
+        const link = document.createElement('a');
+        link.download = imsakiyaImageFileName();
+        link.href = URL.createObjectURL(blob);
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+        showToast('تم تنزيل الإمساكية كصورة');
+    } catch (err) {
+        showAppAlert('حدث خطأ أثناء حفظ الصورة، جرّب تنزيل CSV أو الطباعة');
+        console.error(err);
+    }
+}
+
+// Share-ready imsakiya picture for the user's own city: the city name is
+// already printed in the card meta line, and the file name carries it too.
+async function shareImsakiyaImage() {
+    try {
+        const blob = await createImsakiyaImageBlob();
+        if (!blob) return;
+        const city = getManualCity();
+        const title = 'إمساكية شهر رمضان المبارك' + (city ? ' — ' + city.name : '');
+        const file = new File([blob], imsakiyaImageFileName(), { type: 'image/png' });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+            await navigator.share({ title, text: title + ' من تطبيق النور', files: [file] });
+            showToast('اتفتحت مشاركة صورة الإمساكية');
+            return;
+        }
+        const link = document.createElement('a');
+        link.download = imsakiyaImageFileName();
+        link.href = URL.createObjectURL(blob);
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+        showToast('متصفحك لا يدعم مشاركة الصور، فنزّلنا الصورة عشان تشاركها بنفسك', 4000);
+    } catch (err) {
+        if (err && err.name === 'AbortError') return;
+        showAppAlert('حدث خطأ أثناء تجهيز صورة الإمساكية للمشاركة، جرّب تنزيلها كصورة');
+        console.error(err);
+    }
+}
+
+// --- FULL MONTH PRAYER TIMES DOWNLOAD ---
+function prayerMonthCsvLines(days, placeLabel, methodName) {
+    const escapeCsv = value => `"${String(value ?? '').replace(/"/g, '""')}"`;
+    const plain = value => {
+        const match = String(value || '').match(/(\d{1,2}):(\d{2})/);
+        return match ? `${match[1].padStart(2, '0')}:${match[2]}` : '';
+    };
+    const lines = [
+        ['مواقيت الصلاة لشهر كامل — تطبيق النور'],
+        [placeLabel],
+        ['طريقة الحساب', methodName],
+        [],
+        ['التاريخ الميلادي', 'اليوم', 'التاريخ الهجري', 'الفجر', 'الشروق', 'الظهر', 'العصر', 'المغرب', 'العشاء']
+    ];
+    days.forEach(dayData => {
+        const greg = parseGregorianDateParts(dayData.date && dayData.date.gregorian);
+        const hijri = dayData.date && dayData.date.hijri;
+        const t = dayData.timings || {};
+        lines.push([
+            greg ? `${greg.getDate()} ${AR_GREGORIAN_MONTHS[greg.getMonth()]} ${greg.getFullYear()}` : '',
+            greg ? AR_WEEKDAYS[greg.getDay()] : '',
+            hijri ? `${hijri.day} ${hijri.month.ar || AR_HIJRI_MONTHS[hijri.month.number - 1] || ''} ${hijri.year}` : '',
+            plain(t.Fajr), plain(t.Sunrise), plain(t.Dhuhr), plain(t.Asr), plain(t.Maghrib), plain(t.Isha)
+        ]);
+    });
+    return lines.map(line => line.map(escapeCsv).join(',')).join('\r\n');
+}
+
+async function downloadPrayerMonthCsv() {
+    const btn = document.getElementById('btn-download-prayer-month');
+    const status = document.getElementById('prayer-month-status');
+    const offset = Number(document.getElementById('prayer-month-select')?.value || 0);
+    const base = new Date();
+    const target = new Date(base.getFullYear(), base.getMonth() + offset, 1);
+    const year = target.getFullYear();
+    const month = target.getMonth() + 1;
+    const lat = App.location ? App.location.lat : 30.0444;
+    const lng = App.location ? App.location.lng : 31.2357;
+    const method = normalizePrayerMethod(App.calcMethod || 5);
+    const school = normalizePrayerSchool(App.calcSchool || 0);
+    const hijriAdj = normalizeHijriAdjustment(App.hijriAdj || 0);
+    const methodSel = document.getElementById('prayer-method-select');
+    const methodName = (methodSel && methodSel.options[methodSel.selectedIndex])
+        ? methodSel.options[methodSel.selectedIndex].text : 'الهيئة المصرية العامة للمساحة (مصر)';
+    if (btn) btn.disabled = true;
+    if (status) status.textContent = 'جاري تجهيز مواقيت شهر ' + AR_GREGORIAN_MONTHS[month - 1] + ' ' + year + '...';
+    try {
+        let days = null;
+        try {
+            const fetched = await fetchAladhanJson(`/calendar/${year}/${month}`, {
+                latitude: lat, longitude: lng, method, school,
+                calendarMethod: ALADHAN_CALENDAR_METHOD
+            });
+            if (Array.isArray(fetched) && fetched.length >= 28) {
+                days = fetched.filter(d => {
+                    const g = parseGregorianDateParts(d && d.date && d.date.gregorian);
+                    return g && g.getFullYear() === year && g.getMonth() === month - 1 && d.timings;
+                }).sort((a, b) => parseGregorianDateParts(a.date.gregorian) - parseGregorianDateParts(b.date.gregorian));
+                if (days.length < 28) days = null;
+            }
+            if (days) days = await applyEgyptAuthorityToImsakiya(days, method, school);
+        } catch (e) { days = null; }
+        if (!days) {
+            const cached = [];
+            const daysInMonth = new Date(year, month, 0).getDate();
+            for (let d = 1; d <= daysInMonth; d++) {
+                const day = new Date(year, month - 1, d);
+                const hit = readExactPrayerCache(day, lat, lng, method, school, hijriAdj);
+                if (hit) cached.push(hit);
+            }
+            if (cached.length === daysInMonth) days = cached;
+        }
+        if (!days) {
+            if (status) status.textContent = 'تعذر تجهيز الشهر كامل. اتصل بالإنترنت مرة واحدة وحاول تاني.';
+            showAppAlert('تعذر تنزيل مواقيت الشهر كامل. اتصل بالإنترنت وحاول تاني.');
+            return;
+        }
+        const city = getManualCity();
+        const csv = '\ufeff' + prayerMonthCsvLines(days, currentPlaceLabel(), methodName);
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+        const link = document.createElement('a');
+        link.download = `prayer-times-${year}-${String(month).padStart(2, '0')}${city ? '-' + city.id : ''}.csv`;
+        link.href = URL.createObjectURL(blob);
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+        if (status) status.textContent = 'اتنزلت مواقيت شهر ' + AR_GREGORIAN_MONTHS[month - 1] + ' ' + year + ' كاملة (' + days.length + ' يوم).';
+        showToast('تم تنزيل مواقيت الشهر كامل Excel/CSV');
+    } finally {
+        if (btn) btn.disabled = false;
+    }
+}
+
 
 // --- RAMADAN DUAS ---
 const ramadanDuasDB = [
@@ -7024,7 +7349,7 @@ function refreshQiblaLocation(options = {}) {
             }
             const pos = await requestCurrentLocation();
             App.location = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-            localStorage.setItem('user_location', JSON.stringify(App.location));
+            saveDeviceLocation();
             App.qiblaOffset = calculateQibla(App.location.lat, App.location.lng);
             const accuracy = Number.isFinite(pos.coords.accuracy) ? Math.round(pos.coords.accuracy) : null;
             setQiblaLocationStatus(accuracy ? `تم تحديث موقعك بدقة تقريبية ${accuracy} متر` : 'تم تحديث موقعك');
@@ -8316,7 +8641,7 @@ async function showNearestMosques() {
     const lat = pos.coords.latitude, lng = pos.coords.longitude;
     nearestMosquesOrigin = { lat, lng };
     App.location = { lat, lng };
-    localStorage.setItem('user_location', JSON.stringify(App.location));
+    saveDeviceLocation();
     App.qiblaOffset = calculateQibla(lat, lng);
     updateQiblaInfo(compassHeading);
     if (openMap) openMap.href = `https://www.google.com/maps/search/mosques/@${lat},${lng},16z/data=!3m1!4b1`;

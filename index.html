@@ -37,7 +37,7 @@
             window.__deferredInstallPrompt = event;
         });
     </script>
-    <link rel="stylesheet" href="style.css?v=46">
+    <link rel="stylesheet" href="style.css?v=47">
 </head>
 
 <body>
@@ -902,6 +902,9 @@
                     <button type="button" onclick="downloadImsakiyaImage()">
                         <i class="fas fa-camera"></i> تنزيل كصورة
                     </button>
+                    <button type="button" onclick="shareImsakiyaImage()">
+                        <i class="fas fa-share-alt"></i> مشاركة كصورة
+                    </button>
                     <button type="button" class="secondary" onclick="downloadImsakiyaCsv()">
                         <i class="fas fa-file-csv"></i> تنزيل Excel/CSV
                     </button>
@@ -1244,6 +1247,38 @@
                     </div>
 
                     <p class="settings-audio-status" id="pre-notify-status" role="status"></p>
+
+                    <div class="prayer-alerts-box">
+                        <div class="settings-row-title">تنبيه مستقل لكل صلاة</div>
+                        <small class="settings-audio-help">شغّل أو اقفل تنبيه كل صلاة لوحدها، واختار التنبيه قبلها بكام دقيقة. إقفال صلاة بيوقف تنبيهها وأذانها التلقائي.</small>
+                        <div id="prayer-alerts-list"></div>
+                    </div>
+
+                    <label class="settings-field-label" for="manual-city-select">المدينة يدوياً (لو الموقع غلط)</label>
+                    <select id="manual-city-select" onchange="changeManualCity(this.value)">
+                        <option value="">حسب موقع الجهاز / القاهرة افتراضياً</option>
+                    </select>
+                    <p class="settings-audio-status" id="manual-city-status" role="status"></p>
+                    <div class="settings-audio-actions">
+                        <button type="button" class="secondary settings-audio-btn" onclick="useDeviceLocationForPrayers()">
+                            <i class="fas fa-location-crosshairs"></i> استخدم موقع الجهاز
+                        </button>
+                        <button type="button" class="secondary settings-audio-btn" onclick="clearManualCity()">
+                            <i class="fas fa-rotate-left"></i> إلغاء المدينة اليدوية
+                        </button>
+                    </div>
+
+                    <label class="settings-field-label" for="prayer-month-select">تنزيل مواقيت شهر كامل</label>
+                    <select id="prayer-month-select">
+                        <option value="0">الشهر الحالي</option>
+                        <option value="1">الشهر الجاي</option>
+                    </select>
+                    <div class="settings-audio-actions settings-audio-actions-single">
+                        <button type="button" class="secondary settings-audio-btn" id="btn-download-prayer-month" onclick="downloadPrayerMonthCsv()">
+                            <i class="fas fa-file-arrow-down"></i> تنزيل مواقيت الشهر Excel/CSV
+                        </button>
+                    </div>
+                    <p class="settings-audio-status" id="prayer-month-status" role="status"></p>
 
                     <div class="settings-row settings-switch-row">
                         <div>
@@ -1751,7 +1786,7 @@
     <audio id="adhan-audio" preload="none"></audio>
     <audio id="silent-audio" preload="none" loop src="data:audio/mp3;base64,//NExAAAAANIAAAAAExBTUUzLjEwMKqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq"></audio>
 
-    <script src="app.js?v=46" defer></script>
+    <script src="app.js?v=47" defer></script>
 </body>
 
 </html>
