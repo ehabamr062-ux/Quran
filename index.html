@@ -37,7 +37,7 @@
             window.__deferredInstallPrompt = event;
         });
     </script>
-    <link rel="stylesheet" href="style.css?v=42">
+    <link rel="stylesheet" href="style.css?v=43">
 </head>
 
 <body>
@@ -74,6 +74,16 @@
                     </div>
                     <div id="greg-date-home" style="font-size:0.75rem; color:var(--text-sec); direction:ltr;">--</div>
                 </div>
+            </div>
+
+            <!-- Quick day/night switch -->
+            <div class="home-theme-switch" role="group" aria-label="التنقل السريع بين الوضع النهاري والليلي">
+                <button type="button" class="home-theme-btn" data-theme-mode="light" aria-pressed="true" onclick="setHomeThemeMode('light')">
+                    <i class="fas fa-sun" aria-hidden="true"></i><span>نهاري أبيض</span>
+                </button>
+                <button type="button" class="home-theme-btn" data-theme-mode="eye_night" aria-pressed="false" onclick="setHomeThemeMode('eye_night')">
+                    <i class="fas fa-moon" aria-hidden="true"></i><span>ليلي مريح للعين</span>
+                </button>
             </div>
 
             <!-- Gamification Card -->
@@ -1167,8 +1177,8 @@
                     <div class="settings-header"><i class="fas fa-paint-brush"></i> تخصيص المظهر</div>
                     <p class="settings-intro">اختار الألوان المريحة لعينك، وجرّب الوضع النهاري أو الليلي بسرعة.</p>
                     <div class="settings-mode-grid" aria-label="الوضع السريع">
-                        <button type="button" class="settings-mode-btn" onclick="changeTheme('light')"><i class="fas fa-sun"></i><span>نهاري واضح</span></button>
-                        <button type="button" class="settings-mode-btn" onclick="changeTheme('eye_night')"><i class="fas fa-moon"></i><span>ليلي مريح للعين</span></button>
+                        <button type="button" class="settings-mode-btn" data-theme-mode="light" aria-pressed="true" onclick="changeTheme('light')"><i class="fas fa-sun"></i><span>نهاري واضح</span></button>
+                        <button type="button" class="settings-mode-btn" data-theme-mode="eye_night" aria-pressed="false" onclick="changeTheme('eye_night')"><i class="fas fa-moon"></i><span>ليلي مريح للعين</span></button>
                     </div>
 
                     <label style="margin-bottom: 12px; display: block; font-weight: bold; color: var(--primary);">سمة التطبيق (الألوان)</label>
@@ -1736,7 +1746,7 @@
     <audio id="adhan-audio" preload="none"></audio>
     <audio id="silent-audio" preload="none" loop src="data:audio/mp3;base64,//NExAAAAANIAAAAAExBTUUzLjEwMKqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq"></audio>
 
-    <script src="app.js?v=42" defer></script>
+    <script src="app.js?v=43" defer></script>
 </body>
 
 </html>

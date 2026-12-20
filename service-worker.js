@@ -1,6 +1,6 @@
 // Bump this version (and the ?v= numbers in index.html) with every release,
 // otherwise users keep getting the old cached copy.
-const CACHE_NAME = 'al-noor-cache-v42';
+const CACHE_NAME = 'al-noor-cache-v43';
 // Tafseer cache survives app updates: a surah/ayah tafseer fetched once
 // stays available offline afterwards.
 const TAFSEER_CACHE = 'al-noor-tafseer-v1';
@@ -139,7 +139,7 @@ self.addEventListener('fetch', event => {
                     }
                     return response;
                 })
-                // ignoreSearch: index.html requests app.js?v=42 while the
+                // ignoreSearch: index.html requests app.js?v=43 while the
                 // precache stored plain app.js; both must match offline.
                 .catch(async () => {
                     const cached = await caches.match(event.request, { ignoreSearch: true });

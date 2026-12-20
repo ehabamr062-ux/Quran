@@ -342,7 +342,7 @@ const ensureHtml2Canvas = () => (typeof html2canvas !== 'undefined')
     ? Promise.resolve() : loadScriptOnce('https://html2canvas.hertzen.com/dist/html2canvas.min.js');
 // Full mushaf data (1.38MB) loads only when reading/searching/juz is opened.
 const ensureQuranData = () => (typeof QURAN_DATA !== 'undefined')
-    ? Promise.resolve() : loadScriptOnce('quran_data.js?v=42');
+    ? Promise.resolve() : loadScriptOnce('quran_data.js?v=43');
 
 // --- ALADHAN API: prayer times, Hijri dates, occasions, imsakiya ---
 // One explicit calendar method everywhere (Umm al-Qura, UAQ) so the home
@@ -4789,9 +4789,23 @@ function renderThemeSelector() {
     });
 }
 
+function updateThemeModeButtons(t) {
+    document.querySelectorAll('[data-theme-mode]').forEach(button => {
+        const isActive = button.getAttribute('data-theme-mode') === t;
+        button.classList.toggle('active', isActive);
+        button.setAttribute('aria-pressed', String(isActive));
+    });
+}
+
+function setHomeThemeMode(mode) {
+    if (mode !== 'light' && mode !== 'eye_night') return;
+    changeTheme(mode);
+}
+
 function changeTheme(t) {
     document.documentElement.setAttribute('data-theme', t);
     localStorage.setItem('theme', t);
+    updateThemeModeButtons(t);
 
     // Sync HTML Select value just in case
     const select = document.getElementById('theme-select');

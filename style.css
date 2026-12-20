@@ -3399,3 +3399,78 @@ html,body{overflow-x:clip}
   background:var(--bg-body);
   pointer-events:none;
 }
+
+/* ===== v43: quick white-day / eye-night switch on the home screen ===== */
+.home-theme-switch{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:6px;
+  margin:-8px 0 18px;
+  padding:6px;
+  border:1px solid var(--card-border);
+  border-radius:19px;
+  background:var(--bg-card);
+  box-shadow:0 8px 24px rgba(15,23,42,.08);
+  box-sizing:border-box;
+}
+.home-theme-btn{
+  width:auto;
+  min-height:50px;
+  margin:0;
+  padding:11px 8px;
+  border:1px solid transparent;
+  border-radius:14px;
+  background:transparent;
+  color:var(--text-main);
+  -webkit-text-fill-color:currentColor;
+  font-family:'Cairo',sans-serif;
+  font-size:1rem;
+  font-weight:900;
+  line-height:1.35;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:9px;
+  cursor:pointer;
+  box-shadow:none;
+  transition:background .2s,color .2s,border-color .2s,transform .15s;
+}
+.home-theme-btn i{font-size:1.08rem;line-height:1;pointer-events:none}
+.home-theme-btn:active{transform:scale(.98)}
+.home-theme-btn:focus-visible{outline:3px solid rgba(4,120,87,.35);outline-offset:2px}
+.home-theme-btn[data-theme-mode="light"].active{
+  background:#047857;
+  border-color:#047857;
+  color:#fff;
+  box-shadow:0 8px 20px rgba(4,120,87,.28);
+}
+.home-theme-btn[data-theme-mode="eye_night"].active{
+  background:#26301F;
+  border-color:#7FB069;
+  color:#E8DCC3;
+  box-shadow:0 8px 20px rgba(0,0,0,.28);
+}
+[data-theme="eye_night"] .home-theme-switch{
+  background:#1B1E17;
+  border-color:rgba(232,220,195,.18);
+  box-shadow:none;
+}
+[data-theme="eye_night"] .home-theme-btn{color:#E8DCC3}
+[data-theme="eye_night"] .home-theme-btn[data-theme-mode="light"].active{color:#fff}
+.settings-mode-btn.active{
+  border-color:#047857;
+  background:#047857;
+  color:#fff;
+  -webkit-text-fill-color:#fff;
+  box-shadow:0 8px 20px rgba(4,120,87,.25);
+}
+.settings-mode-btn.active i{color:#fff}
+.settings-mode-btn[data-theme-mode="eye_night"].active{
+  border-color:#7FB069;
+  background:#26301F;
+  color:#E8DCC3;
+  -webkit-text-fill-color:#E8DCC3;
+}
+@media (max-width:380px){
+  .home-theme-btn{font-size:.92rem;gap:6px;padding-inline:4px}
+}
