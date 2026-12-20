@@ -1,6 +1,6 @@
 // Bump this version (and the ?v= numbers in index.html) with every release,
 // otherwise users keep getting the old cached copy.
-const CACHE_NAME = 'al-noor-cache-v57';
+const CACHE_NAME = 'al-noor-cache-v58';
 // Downloaded surah audio survives app updates in its own cache; it is
 // only ever filled by the user's explicit download button.
 const AUDIO_CACHE = 'al-noor-audio-v1';
@@ -164,7 +164,7 @@ self.addEventListener('fetch', event => {
                     }
                     return response;
                 })
-                // ignoreSearch: index.html requests app.js?v=54 while the
+                // ignoreSearch: index.html requests app.js?v=58 while the
                 // precache stored plain app.js; both must match offline.
                 .catch(async () => {
                     const cached = await caches.match(event.request, { ignoreSearch: true });

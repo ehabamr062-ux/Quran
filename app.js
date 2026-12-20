@@ -9886,12 +9886,56 @@ async function requestNotifyPermission() {
 
 let deferredInstallPrompt = window.__deferredInstallPrompt || null;
 let installBannerTimer = null;
+let appInstallDetected = false;
+let installDetectionPromise = null;
 
 function isStandaloneApp() {
-    return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+    return window.matchMedia('(display-mode: standalone), (display-mode: minimal-ui), (display-mode: fullscreen), (display-mode: window-controls-overlay)').matches
+        || window.navigator.standalone === true;
+}
+function readStoredInstalledApp() {
+    try { return localStorage.getItem('app_installed') === '1'; } catch (e) { return false; }
+}
+function rememberInstalledApp(installed) {
+    appInstallDetected = !!installed;
+    try {
+        if (appInstallDetected) localStorage.setItem('app_installed', '1');
+        else localStorage.removeItem('app_installed');
+    } catch (e) { /* storage unavailable */ }
+}
+appInstallDetected = isStandaloneApp() || readStoredInstalledApp();
+function installedRelatedAppsResultIsAuthoritative() {
+    const ua = navigator.userAgent || '';
+    if (/Android/i.test(ua)) return true;
+    const match = ua.match(/(?:Chrome|Chromium|Edg)\/(\d+)/);
+    return !!match && Number(match[1]) >= 140;
+}
+async function detectInstalledApp() {
+    if (isStandaloneApp()) {
+        rememberInstalledApp(true);
+        return true;
+    }
+    if (installDetectionPromise) return installDetectionPromise;
+    installDetectionPromise = (async () => {
+        if (typeof navigator.getInstalledRelatedApps !== 'function') return appInstallDetected;
+        try {
+            const apps = await navigator.getInstalledRelatedApps();
+            const installed = Array.isArray(apps) && apps.some(app => app && app.platform === 'webapp');
+            // Chrome on Android can tell us even when the link is opened in
+            // the browser instead of from the installed app icon. An empty
+            // result there also means the app was uninstalled, so clear any
+            // old saved flag instead of hiding the banner forever.
+            if (installed || installedRelatedAppsResultIsAuthoritative()) {
+                rememberInstalledApp(installed);
+            }
+        } catch (e) { /* keep the standalone/stored result */ }
+        return appInstallDetected;
+    })().finally(() => { installDetectionPromise = null; });
+    return installDetectionPromise;
 }
 function updateInstallUI() {
-    const installed = isStandaloneApp();
+    if (isStandaloneApp() && !appInstallDetected) rememberInstalledApp(true);
+    const installed = appInstallDetected || isStandaloneApp();
     const btn = document.getElementById('btn-install-app');
     const status = document.getElementById('install-status-text');
     if (btn) {
@@ -9902,7 +9946,7 @@ function updateInstallUI() {
     }
     if (status) {
         status.textContent = installed
-            ? 'التطبيق مثبّت على جهازك وبيفتح كتطبيق مستقل.'
+            ? 'التطبيق مثبّت على جهازك بالفعل، ومش هنعرض نافذة التثبيت تاني.'
             : deferredInstallPrompt
                 ? 'التثبيت جاهز دلوقتي من كروم، دوس «ثبّت التطبيق» وهيظهر لك تأكيد التثبيت.'
                 : 'افتح التطبيق من كروم وسيظهر لك عرض التثبيت، أو دوس الزر ده في أي وقت.';
@@ -9910,6 +9954,8 @@ function updateInstallUI() {
     if (installed) hideInstallBanner();
 }
 function hideInstallBanner() {
+    clearTimeout(installBannerTimer);
+    installBannerTimer = null;
     const banner = document.getElementById('install-banner');
     if (!banner) return;
     banner.classList.remove('show');
@@ -9920,12 +9966,28 @@ function dismissInstallBanner() {
     hideInstallBanner();
 }
 function showInstallBanner() {
-    if (!deferredInstallPrompt || isStandaloneApp()) return;
+    if (!deferredInstallPrompt || appInstallDetected || isStandaloneApp()) return;
     try { if (sessionStorage.getItem('install_banner_dismissed') === '1') return; } catch (e) { /* ignore */ }
     const banner = document.getElementById('install-banner');
     if (!banner) return;
     banner.hidden = false;
     requestAnimationFrame(() => banner.classList.add('show'));
+}
+async function scheduleInstallBanner() {
+    clearTimeout(installBannerTimer);
+    installBannerTimer = null;
+    if (!deferredInstallPrompt) {
+        updateInstallUI();
+        return;
+    }
+    const installed = await detectInstalledApp();
+    updateInstallUI();
+    if (installed || !deferredInstallPrompt) {
+        hideInstallBanner();
+        return;
+    }
+    clearTimeout(installBannerTimer);
+    installBannerTimer = setTimeout(showInstallBanner, 900);
 }
 function setupInstallPrompt() {
     deferredInstallPrompt = deferredInstallPrompt || window.__deferredInstallPrompt || null;
@@ -9934,10 +9996,10 @@ function setupInstallPrompt() {
         deferredInstallPrompt = event;
         window.__deferredInstallPrompt = event;
         updateInstallUI();
-        clearTimeout(installBannerTimer);
-        installBannerTimer = setTimeout(showInstallBanner, 900);
+        scheduleInstallBanner();
     });
     window.addEventListener('appinstalled', () => {
+        rememberInstalledApp(true);
         deferredInstallPrompt = null;
         window.__deferredInstallPrompt = null;
         hideInstallBanner();
@@ -9945,13 +10007,14 @@ function setupInstallPrompt() {
         showToast('تم تثبيت تطبيق النور بنجاح ✅', 3500);
     });
     updateInstallUI();
-    if (deferredInstallPrompt) {
-        clearTimeout(installBannerTimer);
-        installBannerTimer = setTimeout(showInstallBanner, 900);
-    }
+    if (deferredInstallPrompt) scheduleInstallBanner();
+    else detectInstalledApp().then(updateInstallUI);
 }
 async function installApp() {
-    if (isStandaloneApp()) {
+    if (await detectInstalledApp()) {
+        deferredInstallPrompt = null;
+        window.__deferredInstallPrompt = null;
+        hideInstallBanner();
         showToast('التطبيق مثبّت عندك بالفعل ✅', 3000);
         updateInstallUI();
         return;
@@ -9959,7 +10022,7 @@ async function installApp() {
     if (!deferredInstallPrompt) {
         const copy = await showAppDialog({
             title: 'تثبيت تطبيق النور',
-            message: 'افتح رابط التطبيق في كروم، وبعدين من قائمة المتصفح اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية». لو ظهرت نافذة التثبيت عند الفتح دوس «تثبيت دلوقتي».',
+            message: 'افتح رابط التطبيق في كروم، وبعدين من قائمة المتصفح اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية». لو ظهرت نافذة التثبيت عند الفتح دوس «تثبيت»، أو «لاحقاً» لو مش عايز دلوقتي.',
             confirmText: 'نسخ رابط التطبيق',
             cancelText: 'إغلاق',
             icon: 'fa-download'

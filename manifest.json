@@ -25,6 +25,14 @@
   "scope": "./",
   "lang": "ar",
   "dir": "rtl",
+  "prefer_related_applications": false,
+  "related_applications": [
+    {
+      "platform": "webapp",
+      "url": "./manifest.json",
+      "id": "https://ehabamr062-ux.github.io/Quran/"
+    }
+  ],
   "display_override": [
     "standalone",
     "minimal-ui"
