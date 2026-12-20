@@ -1,6 +1,6 @@
 // Bump this version (and the ?v= numbers in index.html) with every release,
 // otherwise users keep getting the old cached copy.
-const CACHE_NAME = 'al-noor-cache-v58';
+const CACHE_NAME = 'al-noor-cache-v59';
 // Downloaded surah audio survives app updates in its own cache; it is
 // only ever filled by the user's explicit download button.
 const AUDIO_CACHE = 'al-noor-audio-v1';
@@ -20,6 +20,7 @@ const ASSETS = [
     './style.css',
     './app.js',
     './manifest.json',
+    './icon.svg',
     './icon.png'
 ];
 // Downloaded in the background on first open so the biggest part of the

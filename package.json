@@ -1,13 +1,21 @@
 {
   "name": "quran-app",
   "version": "3.0.0",
-  "description": "تطبيق القرآن الكريم",
+  "description": "تطبيق النور - المصحف الإلكتروني الشامل: قرآن، استماع، أذكار، مواقيت، قبلة، حفظ وتسميع",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
     "build": "electron-builder --windows"
   },
-  "keywords": [],
+  "keywords": [
+    "quran",
+    "islam",
+    "prayer-times",
+    "azkar",
+    "pwa",
+    "arabic",
+    "mushaf"
+  ],
   "author": "Ehab Amr",
   "license": "ISC",
   "devDependencies": {
@@ -44,5 +52,13 @@
       "preload.js",
       "icon.png"
     ]
+  },
+  "homepage": "https://ehabamr062-ux.github.io/Quran/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ehabamr062-ux/Quran.git"
+  },
+  "bugs": {
+    "url": "https://github.com/ehabamr062-ux/Quran/issues"
   }
 }

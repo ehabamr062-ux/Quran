@@ -1,7 +1,14 @@
+# GitHub Pages site metadata.
+title: "تطبيق النور - المصحف الإلكتروني الشامل"
+description: "قرآن كامل، استماع، أذكار، مواقيت صلاة، قبلة، حفظ وتسميع"
+lang: ar
+url: "https://ehabamr062-ux.github.io"
+baseurl: "/Quran"
 # Keep old work files out of the published site (they stay in the repo).
 exclude:
   - "*.py"
   - "*.txt"
+  - "README.md"
   - "package.json"
   - "package-lock.json"
   - "main.js"
