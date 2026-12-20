@@ -342,7 +342,7 @@ const ensureHtml2Canvas = () => (typeof html2canvas !== 'undefined')
     ? Promise.resolve() : loadScriptOnce('https://html2canvas.hertzen.com/dist/html2canvas.min.js');
 // Full mushaf data (1.38MB) loads only when reading/searching/juz is opened.
 const ensureQuranData = () => (typeof QURAN_DATA !== 'undefined')
-    ? Promise.resolve() : loadScriptOnce('quran_data.js?v=28');
+    ? Promise.resolve() : loadScriptOnce('quran_data.js?v=32');
 
 // --- ALADHAN API: prayer times, Hijri dates, occasions, imsakiya ---
 // One explicit calendar method everywhere (Umm al-Qura, UAQ) so the home
@@ -1074,6 +1074,11 @@ function showAppDialog(options = {}) {
             cancelText = null, danger = false, inputValue = null,
             inputLabel = '', readOnlyInput = false, icon = null
         } = options;
+        const confirmLabel = String(confirmText || '').trim() || 'حسناً';
+        const cancelLabel = String(cancelText || '').trim();
+        // Labels go inside the buttons in the markup itself (escaped), so a
+        // dialog button can never render as an empty box with invisible text.
+        const escLabel = s => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
         const previousFocus = document.activeElement;
         const previousOverflow = document.body.style.overflow;
         const overlay = document.createElement('div');
@@ -1089,8 +1094,8 @@ function showAppDialog(options = {}) {
                     <input class="app-dialog-input" type="text" dir="ltr">
                 </label>
                 <div class="app-dialog-actions">
-                    <button type="button" class="app-dialog-cancel secondary" hidden></button>
-                    <button type="button" class="app-dialog-confirm${danger ? ' danger' : ''}"></button>
+                    ${cancelLabel ? `<button type="button" class="app-dialog-cancel secondary">${escLabel(cancelLabel)}</button>` : ''}
+                    <button type="button" class="app-dialog-confirm${danger ? ' danger' : ''}">${escLabel(confirmLabel)}</button>
                 </div>
             </div>`;
         overlay.querySelector('#app-dialog-title').textContent = title;
@@ -1100,11 +1105,8 @@ function showAppDialog(options = {}) {
         const closeBtn = overlay.querySelector('.app-dialog-close');
         const inputWrap = overlay.querySelector('.app-dialog-input-wrap');
         const input = overlay.querySelector('.app-dialog-input');
-        confirmBtn.textContent = confirmText;
-        if (cancelText) {
-            cancelBtn.hidden = false;
-            cancelBtn.textContent = cancelText;
-        }
+        confirmBtn.textContent = confirmLabel;
+        if (cancelBtn) cancelBtn.textContent = cancelLabel;
         if (inputValue !== null) {
             inputWrap.hidden = false;
             inputWrap.querySelector('span').textContent = inputLabel;
@@ -1140,7 +1142,7 @@ function showAppDialog(options = {}) {
             }
         };
         confirmBtn.onclick = () => finish(inputValue !== null ? input.value : true);
-        cancelBtn.onclick = () => finish(cancelValue);
+        if (cancelBtn) cancelBtn.onclick = () => finish(cancelValue);
         closeBtn.onclick = () => finish(cancelValue);
         overlay.addEventListener('mousedown', e => { if (e.target === overlay) finish(cancelValue); });
         document.addEventListener('keydown', onKey, true);
@@ -1148,7 +1150,7 @@ function showAppDialog(options = {}) {
         document.body.appendChild(overlay);
         requestAnimationFrame(() => {
             overlay.classList.add('open');
-            (danger && cancelText ? cancelBtn : (inputValue !== null ? input : confirmBtn)).focus({ preventScroll: true });
+            (danger && cancelBtn ? cancelBtn : (inputValue !== null ? input : confirmBtn)).focus({ preventScroll: true });
             if (inputValue !== null) input.select();
         });
     });
@@ -1157,6 +1159,7 @@ function showAppDialog(options = {}) {
     return result;
 }
 function showAppAlert(message, title = 'تطبيق النور') {
+    if (title && typeof title === 'object') title = title.title || 'تطبيق النور';
     const text = String(message ?? '');
     const icon = text.includes('✅') || text.includes('🎉') ? 'fa-check-circle'
         : text.includes('❌') ? 'fa-exclamation-circle'
@@ -1282,6 +1285,7 @@ function initApp() {
     initRamadanDuas();
     renderNames();
     updateGamification();
+    setupDailyAchievementDayWatcher();
     updateHomeDhikrCounter();
     updateContinueReadingCard();
     setupInstallPrompt();
@@ -1355,7 +1359,7 @@ function navTo(id, pushHistory = true) {
     if (id === 'listen') mini.style.display = 'none';
     else if (App.audio.src) mini.style.display = 'flex';
 
-    if (id === 'home') updateContinueReadingCard();
+    if (id === 'home') { updateHomeDhikrCounter(); updateContinueReadingCard(); }
     if (id === 'settings') {
         renderBookmarkHistory();
         if (typeof updateBackupMeta === 'function') updateBackupMeta();
@@ -2158,6 +2162,10 @@ function shareZikrByIndex(cat, i) {
     const z = (azkarDB[cat] || [])[i];
     if (z) shareZikr(z.t, z.ref || '');
 }
+function copyZikrByIndex(cat, i) {
+    const z = (azkarDB[cat] || [])[i];
+    if (z) copyZikr(z.t, z.ref || '');
+}
 function initAzkar() {
     const grid = document.getElementById('azkar-grid');
     if (!grid) return;
@@ -2247,6 +2255,7 @@ function showAzkarCategories() {
 
 function loadAzkar(type) {
     App.currentAzkarCategory = type;
+    App.currentAzkarDate = new Date().toDateString();
     const list = azkarDB[type] || [];
     const div = document.getElementById('azkar-container');
     if (!div) return;
@@ -2261,12 +2270,16 @@ function loadAzkar(type) {
         let onclickAction = isJumpable ? `onclick="openSurahFromAzkar('${jumpRef.replace(/'/g, "\\'")}')"` : `onclick="clickZikr(${i}, ${z.c})"`;
         div.innerHTML += `
         <div class="card" id="zcard-${i}" ${onclickAction} style="cursor:pointer; border: ${isJumpable ? '1px solid var(--primary)' : 'none'}; position:relative; min-height:80px; display:flex; flex-direction:column; justify-content:center;">
-            <button onclick="event.stopPropagation(); shareZikrByIndex('${type}', ${i})"
-                style="position:absolute; top:12px; left:12px; background:rgba(212, 175, 55, 0.15); width:34px; height:34px; border:1px solid var(--primary); border-radius:10px; color:var(--primary); display:flex; align-items:center; justify-content:center; cursor:pointer; transition:0.3s; z-index:10;" title="مشاركة">
-                <i class="fas fa-share-alt" style="font-size:0.9rem;"></i>
-            </button>
-            <p style="font-size:1.1rem; padding-left:55px; margin:0; line-height:1.5;">${escapeHtml(z.t)}</p>
-            ${z.ref ? `<div class="quran-ref" style="padding-left:55px;">📖 ${escapeHtml(z.ref)}</div>` : ''}
+            <div class="azkar-card-actions">
+                <button type="button" class="azkar-card-action" onclick="event.stopPropagation(); copyZikrByIndex('${type}', ${i})" title="نسخ" aria-label="نسخ الذكر">
+                    <i class="fas fa-copy" aria-hidden="true"></i>
+                </button>
+                <button type="button" class="azkar-card-action" onclick="event.stopPropagation(); shareZikrByIndex('${type}', ${i})" title="مشاركة" aria-label="مشاركة الذكر">
+                    <i class="fas fa-share-alt" aria-hidden="true"></i>
+                </button>
+            </div>
+            <p style="font-size:1.1rem; padding-left:98px; margin:0; line-height:1.5;">${escapeHtml(z.t)}</p>
+            ${z.ref ? `<div class="quran-ref" style="padding-left:98px;">📖 ${escapeHtml(z.ref)}</div>` : ''}
             ${!isJumpable ? `
             <div class="flex-between" style="margin-top:10px; font-size:0.9rem; color:var(--text-sec)">
                 <span>التكرار: ${z.c}</span>
@@ -2281,6 +2294,11 @@ function loadAzkar(type) {
 }
 
 function clickZikr(idx, target) {
+    // If the page stayed open past midnight, yesterday's visible counters
+    // must not be carried into today: reload today's progress first.
+    if (App.currentAzkarCategory && App.currentAzkarDate !== new Date().toDateString()) {
+        loadAzkar(App.currentAzkarCategory);
+    }
     const countEl = document.getElementById(`zcount-${idx}`);
     const barEl = document.getElementById(`zbar-${idx}`);
     const cardEl = document.getElementById(`zcard-${idx}`);
@@ -2321,14 +2339,15 @@ function clickZikr(idx, target) {
             }
         }
 
+        // Save progress FIRST, then refresh the home card from saved data,
+        // otherwise the card lags one tap behind.
+        saveAzkarProgress(idx, curr);
+
         // Increment total clicks for daily goal independently
         incrementDailyDhikr();
 
         // Update home daily achievement counter live (from real data)
         if (typeof updateHomeDhikrCounter === 'function') updateHomeDhikrCounter();
-
-        // Save progress
-        saveAzkarProgress(idx, curr);
     }
 }
 
@@ -2358,26 +2377,72 @@ function openSurahFromAzkar(title) {
     }
 }
 
+// Azkar progress keys: old versions saved `${cat}:${index}`; current
+// versions save `${cat}:${stableId}`. Migrate old index keys onto the
+// stable id and DELETE the old key, otherwise the same dhikr is counted
+// twice in today's achievement. If both exist (already duplicated by an
+// older build), keep the larger value: it is the furthest progress.
+function normalizeAzkarProgress(progress) {
+    let changed = false;
+    if (!progress || typeof progress !== 'object' || Array.isArray(progress)) {
+        return { progress: {}, changed: progress !== null && progress !== undefined };
+    }
+    for (const date of Object.keys(progress)) {
+        const bucket = progress[date];
+        if (!bucket || typeof bucket !== 'object' || Array.isArray(bucket)) {
+            delete progress[date];
+            changed = true;
+            continue;
+        }
+        for (const key of Object.keys(bucket)) {
+            const match = key.match(/^([^:]+):(\d+)$/);
+            if (!match) continue;
+            const cat = match[1];
+            const idx = parseInt(match[2], 10);
+            const z = (azkarDB[cat] || [])[idx];
+            const oldValue = Number(bucket[key]) || 0;
+            delete bucket[key];
+            changed = true;
+            if (z) {
+                const stableKey = `${cat}:${zikrStableId(z)}`;
+                bucket[stableKey] = Math.max(Number(bucket[stableKey]) || 0, oldValue);
+            }
+        }
+    }
+    return { progress, changed };
+}
+
+function readAzkarProgress() {
+    let parsed = null;
+    try { parsed = JSON.parse(localStorage.getItem('azkar_progress')); } catch (e) { parsed = null; }
+    const { progress, changed } = normalizeAzkarProgress(parsed || {});
+    if (changed) localStorage.setItem('azkar_progress', JSON.stringify(progress));
+    return progress;
+}
+
 // Save Azkar Progress (بمعرّف ثابت من نص الذكر، عشان إضافة أذكار جديدة ما تلخبطش التقدم المحفوظ)
 function saveAzkarProgress(azkarId, count) {
-    const progress = JSON.parse(localStorage.getItem('azkar_progress')) || {};
+    const progress = readAzkarProgress();
     const today = new Date().toDateString();
     const cat = App.currentAzkarCategory || 'unknown';
     const z = (azkarDB[cat] || [])[azkarId];
     const key = `${cat}:${z ? zikrStableId(z) : azkarId}`;
     if (!progress[today]) progress[today] = {};
     progress[today][key] = count;
+    // The visible counters now belong to today.
+    App.currentAzkarDate = today;
     localStorage.setItem('azkar_progress', JSON.stringify(progress));
 }
 
 // Load Azkar Progress
 function loadAzkarProgress(category) {
-    const progress = JSON.parse(localStorage.getItem('azkar_progress')) || {};
+    const progress = readAzkarProgress();
     const today = new Date().toDateString();
+    App.currentAzkarDate = today;
     const todayProgress = progress[today] || {};
     const list = azkarDB[category] || [];
     list.forEach((z, i) => {
-        const count = todayProgress[`${category}:${zikrStableId(z)}`] ?? todayProgress[`${category}:${i}`];
+        const count = todayProgress[`${category}:${zikrStableId(z)}`];
         if (count === undefined) return;
         const countEl = document.getElementById(`zcount-${i}`);
         const barEl = document.getElementById(`zbar-${i}`);
@@ -2405,6 +2470,55 @@ function incrementDailyDhikr() {
     const next = getDailyDhikr() + 1;
     localStorage.setItem('daily_dhikr', next);
     return next;
+}
+
+// --- Day rollover for "إنجازك اليوم" ---
+// If the app stays open past midnight, the home card, the visible azkar
+// counters and the tasbih count must move to the new day on their own.
+let _dailyAchievementDate = new Date().toDateString();
+let _dayChangeTimer = null;
+let _dayChangeListenersReady = false;
+
+function checkDailyAchievementDayChange() {
+    const today = new Date().toDateString();
+    if (today === _dailyAchievementDate) return false;
+    _dailyAchievementDate = today;
+    getDailyDhikr(); // resets the separate daily counter for the new day
+    const listView = document.getElementById('azkar-list-view');
+    if (App.currentAzkarCategory && listView && !listView.classList.contains('hidden')) {
+        loadAzkar(App.currentAzkarCategory); // today's counters, not yesterday's
+    } else {
+        App.currentAzkarDate = null; // stale; next open/click reloads today
+    }
+    const dhikrTypeEl = document.getElementById('dhikr-type');
+    const dhikrCountEl = document.getElementById('dhikr-count');
+    if (dhikrTypeEl && dhikrCountEl) {
+        const typeData = App.dhikr[dhikrTypeEl.value];
+        dhikrCountEl.innerText = (typeData && typeData.history && typeData.history[today]) || 0;
+    }
+    scheduleDailyAchievementDayChange();
+    return true;
+}
+
+function scheduleDailyAchievementDayChange() {
+    if (_dayChangeTimer) clearTimeout(_dayChangeTimer);
+    const now = new Date();
+    const nextMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 0, 250);
+    _dayChangeTimer = setTimeout(() => {
+        updateHomeDhikrCounter();
+        scheduleDailyAchievementDayChange();
+    }, Math.max(250, nextMidnight - now));
+}
+
+function setupDailyAchievementDayWatcher() {
+    scheduleDailyAchievementDayChange();
+    if (_dayChangeListenersReady) return;
+    _dayChangeListenersReady = true;
+    // Timers can be throttled/slept through on phones; re-check on return.
+    document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') updateHomeDhikrCounter();
+    });
+    window.addEventListener('focus', () => updateHomeDhikrCounter());
 }
 
 // --- DHIKR (TASBIH) ---
@@ -2556,6 +2670,7 @@ function executeUndo() {
         loadDhikrStats();
     }
 
+    updateHomeDhikrCounter();
     document.getElementById('btn-undo').classList.add('hidden');
     undoState = null;
     if (undoTimer) clearTimeout(undoTimer);
@@ -2585,6 +2700,7 @@ async function resetDhikr() {
 
             localStorage.setItem('dhikr_v2', JSON.stringify(App.dhikr));
             loadDhikrStats();
+            updateHomeDhikrCounter();
             showUndoButton("تراجع عن التصفير");
         }
     }
@@ -4214,6 +4330,32 @@ function shareZikr(text, ref) {
             showToast('تم نسخ الذكر للحافظة');
         });
     }
+}
+
+async function copyZikr(text, ref) {
+    const copyText = ref ? `${text}\n[${ref}]` : text;
+    try {
+        if (!navigator.clipboard || !navigator.clipboard.writeText) throw new Error('Clipboard API unavailable');
+        await navigator.clipboard.writeText(copyText);
+    } catch (e) {
+        // Fallback for older browsers / non-secure contexts.
+        const textarea = document.createElement('textarea');
+        textarea.value = copyText;
+        textarea.setAttribute('readonly', '');
+        textarea.style.position = 'fixed';
+        textarea.style.opacity = '0';
+        document.body.appendChild(textarea);
+        textarea.select();
+        textarea.setSelectionRange(0, textarea.value.length);
+        const copied = document.execCommand && document.execCommand('copy');
+        textarea.remove();
+        if (!copied) {
+            showToast('تعذر نسخ الذكر، جرّب مرة تانية');
+            return false;
+        }
+    }
+    showToast('تم نسخ الذكر للحافظة 📋');
+    return true;
 }
 
 // Voice search in the Mushaf box (Web Speech API, Arabic).
@@ -6190,16 +6332,17 @@ function calcTodayDhikr() {
     try {
         const dhikrData = JSON.parse(localStorage.getItem('dhikr_v2')) || {};
         for (const key in dhikrData) {
-            const hist = dhikrData[key].history || {};
-            total += (hist[today] || 0);
+            const hist = (dhikrData[key] && dhikrData[key].history) || {};
+            total += Number(hist[today]) || 0;
         }
     } catch (e) { }
 
     try {
-        const azkarProg = JSON.parse(localStorage.getItem('azkar_progress')) || {};
-        const todayAzkar = azkarProg[today] || {};
+        // readAzkarProgress migrates/deletes old index keys first, so a
+        // dhikr saved under both key shapes is never counted twice.
+        const todayAzkar = readAzkarProgress()[today] || {};
         for (const k in todayAzkar) {
-            total += (todayAzkar[k] || 0);
+            total += Number(todayAzkar[k]) || 0;
         }
     } catch (e) { }
 
@@ -6207,6 +6350,7 @@ function calcTodayDhikr() {
 }
 
 function updateHomeDhikrCounter() {
+    checkDailyAchievementDayChange();
     const el = document.getElementById('home-daily-dhikr');
     if (el) el.innerText = calcTodayDhikr();
 }

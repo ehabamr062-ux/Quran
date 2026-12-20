@@ -2996,6 +2996,7 @@ body.reading-mode #p-read {
 .app-dialog-input{margin:0;text-align:left}
 .app-dialog-actions{display:flex;gap:10px;margin-top:22px}
 .app-dialog-actions button{flex:1;width:auto;margin:0;border-radius:14px;padding:13px 16px}
+button[hidden],.app-dialog-actions button[hidden]{display:none!important}
 .app-dialog-confirm{background:var(--primary);color:#fff}
 .app-dialog-confirm.danger{background:#DC2626;color:#fff}
 .app-dialog-cancel{background:rgba(100,116,139,.14);color:var(--text-main);border:1px solid var(--card-border)}
@@ -3274,3 +3275,52 @@ body{min-height:100dvh;padding-bottom:calc(104px + env(safe-area-inset-bottom,0p
 .mushaf-clear-btn{left:4px;color:var(--text-sec);font-size:1rem}
 .mushaf-voice-btn:active,.mushaf-clear-btn:active{transform:translateY(-50%) scale(.94)}
 .mushaf-voice-btn i,.mushaf-clear-btn i{display:block;line-height:1;pointer-events:none}
+
+/* ===== v30: every button label visible — no empty or invisible buttons ===== */
+/* A hidden element must never show as an empty box (the generic button rule
+   sets display:flex, which used to override the hidden attribute). */
+[hidden]{display:none!important}
+/* Button text can never be transparent-filled. */
+button{-webkit-text-fill-color:currentColor}
+/* Dialog buttons: explicit readable colors in every theme. */
+.app-dialog-actions button{font-family:'Cairo',sans-serif;font-size:1rem;font-weight:800;line-height:1.5;visibility:visible}
+.app-dialog-confirm{background:#047857;color:#fff;-webkit-text-fill-color:#fff}
+.app-dialog-confirm.danger{background:#DC2626;color:#fff;-webkit-text-fill-color:#fff}
+.app-dialog-cancel{background:rgba(100,116,139,.16);color:var(--text-main);-webkit-text-fill-color:var(--text-main);border:1px solid var(--card-border-hover)}
+:is([data-theme="light"],[data-theme="modern_white"]) .app-dialog{color:#1F2937}
+:is([data-theme="light"],[data-theme="modern_white"]) .app-dialog h3{color:#1F2937}
+:is([data-theme="light"],[data-theme="modern_white"]) .app-dialog p{color:#475569}
+:is([data-theme="light"],[data-theme="modern_white"]) .app-dialog-cancel{background:#ECFDF5;color:#065F46;-webkit-text-fill-color:#065F46;border:1px solid rgba(4,120,87,.35)}
+:is([data-theme="light"],[data-theme="modern_white"]) .app-dialog-close{color:#475569}
+[data-theme="eye_night"] .app-dialog-cancel{background:#26301F;color:#E8DCC3;-webkit-text-fill-color:#E8DCC3;border-color:rgba(232,220,195,.3)}
+/* Secondary buttons everywhere (settings, audio, records, imsakiya...). */
+button.secondary{color:var(--text-main);-webkit-text-fill-color:var(--text-main);font-weight:800}
+:is([data-theme="light"],[data-theme="modern_white"]) button.secondary{background:#ECFDF5;color:#065F46;-webkit-text-fill-color:#065F46;border:1px solid rgba(4,120,87,.3)}
+[data-theme="eye_night"] button.secondary{background:rgba(232,220,195,.08);color:#E8DCC3;-webkit-text-fill-color:#E8DCC3;border:1px solid rgba(232,220,195,.25)}
+/* Settings buttons keep their labels readable in both modes. */
+#p-settings .settings-tab{color:var(--text-sec);-webkit-text-fill-color:currentColor}
+#p-settings .settings-tab.active{color:#fff;-webkit-text-fill-color:#fff}
+.settings-mode-btn{color:var(--text-main);-webkit-text-fill-color:var(--text-main)}
+.settings-install-btn,.settings-share-btn{color:#fff;-webkit-text-fill-color:#fff}
+.install-banner-install{color:#fff;-webkit-text-fill-color:#fff}
+.install-banner-later{color:var(--text-main);-webkit-text-fill-color:var(--text-main)}
+:is([data-theme="light"],[data-theme="modern_white"]) .install-banner-later{background:#ECFDF5;color:#065F46;-webkit-text-fill-color:#065F46;border-color:rgba(4,120,87,.3)}
+/* Primary action buttons: solid green so white text always reads clearly,
+   even in themes whose primary color is pale. */
+.story-listen-btn,.story-reader-done,.quiz-finish-btn,.mosque-actions a:first-child{background:#047857;color:#fff;-webkit-text-fill-color:#fff}
+.story-listen-btn.is-playing{background:#B45309;color:#fff;-webkit-text-fill-color:#fff}
+:where([data-theme="eye_night"]) button{background:#3F6212;color:#fff}
+/* Ramadan countdown: numbers were transparent-filled gold on a mint box. */
+.timer-val{background:none;-webkit-background-clip:border-box;background-clip:border-box;-webkit-text-fill-color:#065F46;color:#065F46;text-shadow:none}
+.timer-label{color:#475569}
+[data-theme="eye_night"] .timer-val{-webkit-text-fill-color:#B7D3A8;color:#B7D3A8}
+[data-theme="eye_night"] .timer-label{color:#A89F8A}
+/* Disabled quiz navigation stays readable instead of fading away. */
+.quiz-nav-btn:disabled{opacity:.55;color:var(--text-sec)}
+.quiz-skip-btn:disabled{opacity:.7}
+
+/* ===== v32: copy + share actions on every azkar card ===== */
+.azkar-card-actions{position:absolute;top:12px;left:12px;display:flex;gap:8px;z-index:10}
+.azkar-card-action{width:34px;height:34px;margin:0;padding:0;background:rgba(212,175,55,.15);border:1px solid var(--primary);border-radius:10px;color:var(--primary);-webkit-text-fill-color:currentColor;display:flex;align-items:center;justify-content:center;cursor:pointer;transition:.3s;box-sizing:border-box}
+.azkar-card-action i{font-size:.9rem;line-height:1;pointer-events:none}
+.azkar-card-action:active{transform:scale(.94)}
