@@ -2750,6 +2750,35 @@ body.reading-mode #p-read {
     border-color: var(--primary) !important;
     box-shadow: 0 0 8px rgba(212, 175, 55, 0.2) !important;
 }
+/* Listening selectors: full reciter/surah names must stay visible. */
+.audio-select-row {
+    display: flex;
+    gap: 12px;
+    margin-bottom: 12px;
+}
+.audio-select-field {
+    flex: 1 1 0;
+    min-width: 0;
+}
+.audio-select-field .modern-select-audio {
+    box-sizing: border-box;
+    min-width: 0;
+    text-overflow: clip;
+}
+@media (max-width: 600px) {
+    .audio-select-row {
+        flex-direction: column;
+        gap: 10px;
+    }
+    .audio-select-field {
+        flex: none;
+        width: 100%;
+    }
+    .audio-select-field .modern-select-audio {
+        padding: 11px 14px 11px 34px !important;
+        font-size: 0.95rem !important;
+    }
+}
 .premium-btn-listen {
     background: rgba(255, 255, 255, 0.05);
     border: 1px solid rgba(255, 255, 255, 0.1);

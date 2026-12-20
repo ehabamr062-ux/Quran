@@ -37,7 +37,7 @@
             window.__deferredInstallPrompt = event;
         });
     </script>
-    <link rel="stylesheet" href="style.css?v=43">
+    <link rel="stylesheet" href="style.css?v=44">
 </head>
 
 <body>
@@ -632,14 +632,14 @@
 
                 <!-- Settings / Selection -->
                 <div class="audio-select-container">
-                    <div style="display: flex; gap: 12px; margin-bottom: 12px;">
-                        <div style="flex: 1;">
+                    <div class="audio-select-row">
+                        <div class="audio-select-field">
                             <label
                                 style="display:block; text-align:right; margin-bottom:5px; font-size:0.75rem; color: var(--text-sec); font-family: 'Cairo';">القارئ</label>
                             <select id="reciter-select" onchange="updatePlayerSource()"
                                 class="modern-select-audio"></select>
                         </div>
-                        <div style="flex: 1;">
+                        <div class="audio-select-field">
                             <label
                                 style="display:block; text-align:right; margin-bottom:5px; font-size:0.75rem; color: var(--text-sec); font-family: 'Cairo';">السورة</label>
                             <select id="surah-select-audio" onchange="updatePlayerSource(true)"
@@ -1746,7 +1746,7 @@
     <audio id="adhan-audio" preload="none"></audio>
     <audio id="silent-audio" preload="none" loop src="data:audio/mp3;base64,//NExAAAAANIAAAAAExBTUUzLjEwMKqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq"></audio>
 
-    <script src="app.js?v=43" defer></script>
+    <script src="app.js?v=44" defer></script>
 </body>
 
 </html>

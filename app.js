@@ -342,7 +342,7 @@ const ensureHtml2Canvas = () => (typeof html2canvas !== 'undefined')
     ? Promise.resolve() : loadScriptOnce('https://html2canvas.hertzen.com/dist/html2canvas.min.js');
 // Full mushaf data (1.38MB) loads only when reading/searching/juz is opened.
 const ensureQuranData = () => (typeof QURAN_DATA !== 'undefined')
-    ? Promise.resolve() : loadScriptOnce('quran_data.js?v=43');
+    ? Promise.resolve() : loadScriptOnce('quran_data.js?v=44');
 
 // --- ALADHAN API: prayer times, Hijri dates, occasions, imsakiya ---
 // One explicit calendar method everywhere (Umm al-Qura, UAQ) so the home
@@ -731,7 +731,9 @@ function initLists() {
             const meta = surahMeta[i] || { t: "--", a: "--" };
             let opt = `<option value="${i + 1}">${i + 1}. سورة ${n} (${meta.t} - ${meta.a} آيات)</option>`;
             rSelect.innerHTML += opt;
-            aSelect.innerHTML += opt;
+            // Keep the listening box short enough that the full surah
+            // name is always visible on a phone.
+            aSelect.innerHTML += `<option value="${i + 1}">${i + 1}. سورة ${n}</option>`;
         });
     }
 
