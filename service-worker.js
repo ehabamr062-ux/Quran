@@ -1,4 +1,6 @@
-const CACHE_NAME = 'al-noor-cache-v3';
+// Bump this version (and the ?v= numbers in index.html) with every release,
+// otherwise users keep getting the old cached copy.
+const CACHE_NAME = 'al-noor-cache-v4';
 const ASSETS = [
     './',
     './index.html',
@@ -13,7 +15,9 @@ self.addEventListener('install', event => {
     event.waitUntil(
         caches.open(CACHE_NAME).then(cache => {
             console.log('[Service Worker] Caching App Shell');
-            return cache.addAll(ASSETS);
+            // cache: 'reload' bypasses the browser HTTP cache so a new
+            // release is never precached from stale copies.
+            return cache.addAll(ASSETS.map(asset => new Request(asset, { cache: 'reload' })));
         }).then(() => self.skipWaiting())
     );
 });
@@ -34,7 +38,7 @@ self.addEventListener('activate', event => {
     );
 });
 
-// Fetch Event - Cache-First for local assets, Network-First for API/External requests
+// Fetch Event - Network-First for app shell + external, Cache-First for heavy local assets
 self.addEventListener('fetch', event => {
     if (event.request.method !== 'GET') return;
     
@@ -53,10 +57,32 @@ self.addEventListener('fetch', event => {
                 })
                 .catch(() => caches.match(event.request))
         );
-    } else {
-        // For local static assets (index, style, app, quran_data, icons)
+    } else if (
+        // App shell code: network-first so updates reach users immediately,
+        // falling back to the cached copy when offline.
+        event.request.mode === 'navigate' ||
+        url.pathname.endsWith('/') ||
+        url.pathname.endsWith('/index.html') ||
+        url.pathname.endsWith('/app.js') ||
+        url.pathname.endsWith('/style.css')
+    ) {
         event.respondWith(
-            caches.match(event.request).then(cachedResponse => {
+            fetch(event.request)
+                .then(response => {
+                    if (response.status === 200) {
+                        const copy = response.clone();
+                        caches.open(CACHE_NAME).then(cache => cache.put(event.request, copy));
+                    }
+                    return response;
+                })
+                // ignoreSearch: index.html requests app.js?v=4 while the
+                // precache stored plain app.js; both must match offline.
+                .catch(() => caches.match(event.request, { ignoreSearch: true }))
+        );
+    } else {
+        // Heavy/rarely-changing local assets (quran_data, icons): cache-first.
+        event.respondWith(
+            caches.match(event.request, { ignoreSearch: true }).then(cachedResponse => {
                 if (cachedResponse) return cachedResponse;
                 return fetch(event.request).then(response => {
                     if (response.status === 200) {
