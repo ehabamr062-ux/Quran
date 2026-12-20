@@ -1,12 +1,16 @@
 // Bump this version (and the ?v= numbers in index.html) with every release,
 // otherwise users keep getting the old cached copy.
-const CACHE_NAME = 'al-noor-cache-v44';
+const CACHE_NAME = 'al-noor-cache-v46';
 // Tafseer cache survives app updates: a surah/ayah tafseer fetched once
 // stays available offline afterwards.
 const TAFSEER_CACHE = 'al-noor-tafseer-v1';
 // Runtime cache survives app updates: fonts, icon font, helper libraries
 // and API answers fetched once stay available offline afterwards.
 const RUNTIME_CACHE = 'al-noor-runtime-v1';
+// Scheduled alarms survive worker restarts in their own cache; the
+// in-memory list alone died whenever the browser killed the worker.
+const ALARM_CACHE = 'al-noor-alarms-v1';
+const ALARM_STORE_URL = './__scheduled_alarms.json';
 const ASSETS = [
     './',
     './index.html',
@@ -56,7 +60,7 @@ self.addEventListener('activate', event => {
         caches.keys().then(keys => {
             return Promise.all(
                 keys.map(key => {
-                    if (key !== CACHE_NAME && key !== TAFSEER_CACHE && key !== RUNTIME_CACHE) {
+                    if (key !== CACHE_NAME && key !== TAFSEER_CACHE && key !== RUNTIME_CACHE && key !== ALARM_CACHE) {
                         console.log('[Service Worker] Removing old cache:', key);
                         return caches.delete(key);
                     }
@@ -139,7 +143,7 @@ self.addEventListener('fetch', event => {
                     }
                     return response;
                 })
-                // ignoreSearch: index.html requests app.js?v=44 while the
+                // ignoreSearch: index.html requests app.js?v=46 while the
                 // precache stored plain app.js; both must match offline.
                 .catch(async () => {
                     const cached = await caches.match(event.request, { ignoreSearch: true });
@@ -169,58 +173,104 @@ self.addEventListener('fetch', event => {
     );
 });
 
-// Alarm storage in Service Worker memory
+// Alarm storage: memory + persistent cache copy, so a worker restart
+// does not lose fallback alarms before periodic sync revives it.
 let alarms = [];
+let alarmQueue = Promise.resolve();
+
+async function loadPersistedAlarms() {
+    try {
+        const cache = await caches.open(ALARM_CACHE);
+        const response = await cache.match(ALARM_STORE_URL);
+        if (!response) return [];
+        const saved = await response.json();
+        return Array.isArray(saved) ? saved : [];
+    } catch (e) {
+        return [];
+    }
+}
+
+async function persistAlarms() {
+    try {
+        const cache = await caches.open(ALARM_CACHE);
+        await cache.put(ALARM_STORE_URL, new Response(JSON.stringify(alarms), {
+            headers: { 'Content-Type': 'application/json' }
+        }));
+    } catch (e) { /* best-effort */ }
+}
+
+function queueAlarmWork(work) {
+    alarmQueue = alarmQueue.then(work, work);
+    return alarmQueue;
+}
+
+async function mergePersistedAlarms() {
+    const persisted = await loadPersistedAlarms();
+    const byId = new Map();
+    persisted.forEach(alarm => { if (alarm && alarm.id) byId.set(alarm.id, alarm); });
+    alarms.forEach(alarm => { if (alarm && alarm.id) byId.set(alarm.id, alarm); });
+    alarms = [...byId.values()];
+    return alarms;
+}
 
 self.addEventListener('message', event => {
-    const { type, payload } = event.data;
-    
-    if (type === 'SHOW_NOW') {
-        const { title, body, icon, badge, url, requireInteraction } = payload;
-        self.registration.showNotification(title, {
-            body,
-            icon: icon || 'icon.png',
-            badge: badge || 'icon.png',
-            data: { url },
-            requireInteraction: requireInteraction || false
-        });
-    }
-    
-    if (type === 'SCHEDULE_ALARM') {
-        // Add to alarms list
-        alarms = alarms.filter(a => a.id !== payload.id);
-        alarms.push(payload);
-    }
-    
-    if (type === 'CANCEL_ALARM') {
-        alarms = alarms.filter(a => a.id !== payload.id);
-    }
-
-    if (type === 'CHECK_ALARMS') {
-        checkDueAlarms();
-    }
+    const { type, payload } = event.data || {};
+    const work = queueAlarmWork(async () => {
+        await mergePersistedAlarms();
+        if (type === 'SHOW_NOW') {
+            const { title, body, icon, badge, url, requireInteraction, vibrate } = payload;
+            await self.registration.showNotification(title, {
+                body,
+                icon: icon || 'icon.png',
+                badge: badge || 'icon.png',
+                data: { url },
+                requireInteraction: requireInteraction || false,
+                vibrate: vibrate || undefined
+            });
+        }
+        if (type === 'SCHEDULE_ALARM') {
+            alarms = alarms.filter(a => a.id !== payload.id);
+            alarms.push(payload);
+            await persistAlarms();
+        }
+        if (type === 'CANCEL_ALARM') {
+            alarms = alarms.filter(a => a.id !== payload.id);
+            await persistAlarms();
+        }
+        if (type === 'CHECK_ALARMS') {
+            await checkDueAlarmsLocked();
+        }
+    });
+    if (event.waitUntil) event.waitUntil(work);
 });
 
-function checkDueAlarms() {
+async function checkDueAlarmsLocked() {
+    await mergePersistedAlarms();
     const now = Date.now();
     const due = alarms.filter(a => a.fireAt <= now);
-    due.forEach(alarm => {
-        self.registration.showNotification('تطبيق النور — ' + alarm.title, {
+    for (const alarm of due) {
+        await self.registration.showNotification('تطبيق النور — ' + alarm.title, {
             body: alarm.body,
             tag: alarm.id,
             icon: alarm.icon || 'icon.png',
             badge: alarm.badge || 'icon.png',
             data: { url: alarm.url },
-            requireInteraction: alarm.requireInteraction || false
+            requireInteraction: alarm.requireInteraction || false,
+            vibrate: alarm.vibrate || undefined
         });
-    });
+    }
     alarms = alarms.filter(a => a.fireAt > now);
+    await persistAlarms();
+}
+
+function checkDueAlarms() {
+    return queueAlarmWork(checkDueAlarmsLocked);
 }
 
 // Periodic Background Sync wake-up (installed PWA, where supported):
 // the browser revives this worker so due alarms can fire.
 self.addEventListener('periodicsync', event => {
-    if (event.tag === 'check-alarms') event.waitUntil(Promise.resolve(checkDueAlarms()));
+    if (event.tag === 'check-alarms') event.waitUntil(checkDueAlarms());
 });
 
 // Periodic check while this worker is alive (every 10 seconds).

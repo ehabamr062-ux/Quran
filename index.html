@@ -37,7 +37,7 @@
             window.__deferredInstallPrompt = event;
         });
     </script>
-    <link rel="stylesheet" href="style.css?v=44">
+    <link rel="stylesheet" href="style.css?v=46">
 </head>
 
 <body>
@@ -156,6 +156,7 @@
                     <div class="prayer-mini"><span class="name">العصر</span><span class="time">--:--</span></div>
                     <div class="prayer-mini"><span class="name">المغرب</span><span class="time">--:--</span></div>
                     <div class="prayer-mini"><span class="name">العشاء</span><span class="time">--:--</span></div>
+                <p id="location-status" style="position:relative;z-index:2;margin:12px 0 0;color:var(--text-sec);font-size:.82rem;line-height:1.6;"></p>
                 </div>
             </div>
 
@@ -443,9 +444,7 @@
             <!-- Surah selector & search -->
             <div class="mushaf-select-wrap">
                 <select id="surah-select-read" onchange="loadSurahText(this.value)"></select>
-                <div id="juz-title-read"
-                    style="display:none; position:absolute; top:0; left:0; right:0; height:50px; border-radius:14px; background:rgba(12,18,28,0.95); border:1px solid rgba(212,175,55,0.35); color:#E7C873; font-family:'Cairo'; font-size:1rem; font-weight:bold; line-height:50px; text-align:center;">
-                    الجزء الأول</div>
+                <div id="juz-title-read" class="juz-title-read" aria-live="polite">الجزء ١</div>
                 <i class="fas fa-chevron-down mushaf-select-arrow"></i>
             </div>
 
@@ -486,9 +485,7 @@
             </div>
 
             <!-- Search Results -->
-            <div id="quran-search-results"
-                style="display:none; margin-bottom:10px; max-height:220px; overflow-y:auto; border-radius:12px; background:rgba(12,18,28,0.95); border:1px solid rgba(212,175,55,0.2);">
-            </div>
+            <div id="quran-search-results" class="quran-search-results" style="display:none;"></div>
             <div id="surah-info-bar" style="display:none;"></div>
 
             <!-- Mushaf Page -->
@@ -511,10 +508,10 @@
 
                     <!-- Navigation -->
                     <div class="mushaf-nav">
-                        <button onclick="changeSurahRead(1)" class="mushaf-nav-btn">
+                        <button id="mushaf-next-btn" type="button" onclick="changeSurahRead(1)" class="mushaf-nav-btn">
                             السورة التالية <i class="fas fa-chevron-left"></i>
                         </button>
-                        <button onclick="changeSurahRead(-1)" class="mushaf-nav-btn">
+                        <button id="mushaf-prev-btn" type="button" onclick="changeSurahRead(-1)" class="mushaf-nav-btn">
                             <i class="fas fa-chevron-right"></i> السورة السابقة
                         </button>
                     </div>
@@ -859,9 +856,12 @@
         </div>
 
         <div id="p-juz" class="page">
-            <h3 style="text-align:center; margin-bottom:15px; font-family:'Cairo'; color:var(--primary);">أجزاء القرآن
-                الكريم</h3>
-            <div id="juz-list" class="grid-2"></div>
+            <div class="juz-page-head">
+                <div class="juz-page-icon" aria-hidden="true"><i class="fas fa-book-quran"></i></div>
+                <h3>أجزاء القرآن الكريم</h3>
+                <p>اختر جزءاً للقراءة، وكل جزء مكتوب بدايته بوضوح.</p>
+            </div>
+            <div id="juz-list" class="juz-grid"></div>
         </div>
 
         <div id="p-imsakiya" class="page">
@@ -1228,7 +1228,7 @@
                     <div class="settings-row settings-switch-row">
                         <div>
                             <div class="settings-row-title">صوت الأذان والاهتزاز</div>
-                            <small>تشغيل الأذان تلقائياً والاهتزاز مع الأذكار والتسبيح</small>
+                            <small>تشغيل الأذان تلقائياً مع الاهتزاز، والاهتزاز مع الأذكار والتسبيح والمسابقات</small>
                         </div>
                         <input type="checkbox" id="sound-toggle" checked onchange="toggleSound()"
                             style="width:auto; transform:scale(1.5);">
@@ -1237,20 +1237,25 @@
                     <div class="settings-row settings-switch-row">
                         <div>
                             <div class="settings-row-title">تنبيه قبل الصلاة</div>
-                            <small style="color:var(--text-sec)">إشعار قبل 15 دقيقة</small>
+                            <small style="color:var(--text-sec)">إشعار قبل 15 دقيقة، وتفعيله بيطلب إذن الإشعارات</small>
                         </div>
                         <input type="checkbox" id="pre-notify-toggle" checked onchange="togglePreNotify()"
                             style="width:auto; transform:scale(1.5);">
                     </div>
 
+                    <p class="settings-audio-status" id="pre-notify-status" role="status"></p>
+
                     <div class="settings-row settings-switch-row">
                         <div>
-                            <div class="settings-row-title">وضع العمل في الخلفية</div>
-                            <small style="color:var(--text-sec)">يمنع النظام من إيقاف التطبيق</small>
+                            <div class="settings-row-title"><span id="bg-status" aria-hidden="true" style="display:none;width:9px;height:9px;border-radius:50%;background:#f59e0b;margin-inline-end:6px;"></span>وضع العمل في الخلفية</div>
+                            <small style="color:var(--text-sec)">بيحاول يخلي الشاشة صاحية والصوت الصامت شغال عشان الأذان يوصل، لكن المتصفح أو توفير البطارية ممكن يوقف التطبيق</small>
                         </div>
                         <input type="checkbox" id="wakelock-toggle" onchange="toggleWakeLock()"
                             style="width:auto; transform:scale(1.5);">
                     </div>
+
+                    <p class="settings-audio-status" id="bg-status-text" role="status"></p>
+                    <p class="settings-audio-status" id="auto-adhan-status" style="display:none;">الأذان التلقائي هيحاول يشتغل في معاده وانت في الخلفية، حسب سماح المتصفح والهاتف.</p>
 
                     <label class="settings-field-label" for="prayer-method-select">طريقة حساب مواقيت الصلاة</label>
                     <select id="prayer-method-select" onchange="changePrayerMethod(this.value)">
@@ -1746,7 +1751,7 @@
     <audio id="adhan-audio" preload="none"></audio>
     <audio id="silent-audio" preload="none" loop src="data:audio/mp3;base64,//NExAAAAANIAAAAAExBTUUzLjEwMKqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq"></audio>
 
-    <script src="app.js?v=44" defer></script>
+    <script src="app.js?v=46" defer></script>
 </body>
 
 </html>

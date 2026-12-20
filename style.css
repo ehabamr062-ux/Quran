@@ -3503,3 +3503,73 @@ html,body{overflow-x:clip}
 @media (max-width:380px){
   .home-theme-btn{font-size:.92rem;gap:6px;padding-inline:4px}
 }
+
+/* ===== v46: ajzaa list + juz reader, themed for day and night ===== */
+#p-juz{padding:2px 2px 110px}
+.juz-page-head{text-align:center;margin:4px 0 18px;color:var(--text-main)}
+.juz-page-icon{width:58px;height:58px;margin:0 auto 10px;border-radius:19px;display:grid;place-items:center;background:var(--bg-card);border:1px solid var(--card-border);color:var(--primary);font-size:1.55rem;box-shadow:0 8px 24px rgba(15,23,42,.08)}
+.juz-page-head h3{margin:0;font-family:'Cairo',sans-serif;font-size:1.45rem;line-height:1.5;color:var(--text-main)}
+.juz-page-head p{margin:5px auto 0;max-width:430px;color:var(--text-sec);font-size:.95rem;line-height:1.8}
+.juz-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.juz-card{position:relative;width:auto;min-height:128px;margin:0;padding:16px 12px 14px;border:1px solid var(--card-border);border-radius:20px;background:var(--bg-card);color:var(--text-main);-webkit-text-fill-color:currentColor;box-shadow:0 7px 22px rgba(15,23,42,.07);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;overflow:hidden;cursor:pointer;font-family:'Cairo',sans-serif;transition:transform .18s,border-color .18s,box-shadow .18s}
+.juz-card::before{content:"";position:absolute;inset-inline:18px;top:0;height:3px;border-radius:0 0 999px 999px;background:linear-gradient(90deg,transparent,var(--primary),transparent);opacity:.75}
+.juz-card:active{transform:scale(.98)}
+.juz-card:focus-visible{outline:3px solid rgba(4,120,87,.35);outline-offset:2px}
+.juz-card-number{width:42px;height:42px;margin-bottom:5px;border-radius:50%;display:grid;place-items:center;background:rgba(4,120,87,.1);border:1px solid rgba(4,120,87,.28);color:var(--primary);font-size:1.05rem;font-weight:900;line-height:1}
+.juz-card-title{font-size:1.08rem;font-weight:900;line-height:1.45;color:var(--text-main)}
+.juz-card-start{font-size:.9rem;font-weight:700;line-height:1.55;color:var(--text-sec)}
+.juz-card-meta{font-size:.82rem;line-height:1.5;color:var(--text-sec)}
+:is([data-theme="light"],[data-theme="modern_white"]) .juz-page-icon{background:#ECFDF5;border-color:rgba(4,120,87,.2);color:#047857}
+:is([data-theme="light"],[data-theme="modern_white"]) .juz-page-head h3{color:#065F46}
+:is([data-theme="light"],[data-theme="modern_white"]) .juz-card{background:#fff;border-color:rgba(4,120,87,.16);box-shadow:0 7px 22px rgba(31,41,55,.06)}
+:is([data-theme="light"],[data-theme="modern_white"]) .juz-card-number{background:#ECFDF5;border-color:rgba(4,120,87,.3);color:#047857}
+:is([data-theme="light"],[data-theme="modern_white"]) .juz-card-title{color:#065F46}
+[data-theme="eye_night"] .juz-page-icon{background:#26301F;border-color:rgba(127,176,105,.35);color:#B7D3A8;box-shadow:none}
+[data-theme="eye_night"] .juz-page-head h3{color:#B7D3A8}
+[data-theme="eye_night"] .juz-card{background:#1B1E17;border-color:rgba(232,220,195,.15);box-shadow:none}
+[data-theme="eye_night"] .juz-card-number{background:#26301F;border-color:rgba(127,176,105,.4);color:#B7D3A8}
+[data-theme="eye_night"] .juz-card-title{color:#E8DCC3}
+[data-theme="eye_night"] .juz-card-start{color:#CFC2A5}
+[data-theme="eye_night"] .juz-card-meta{color:#A89F8A}
+
+/* The juz title occupies its own row instead of floating over the toolbar. */
+.mushaf-select-wrap.juz-mode select,.mushaf-select-wrap.juz-mode .mushaf-select-arrow{display:none}
+.juz-title-read{display:none;min-height:52px;padding:10px 16px;border:1px solid var(--card-border);border-radius:16px;background:var(--bg-card);color:var(--text-main);box-shadow:0 5px 18px rgba(15,23,42,.07);align-items:center;justify-content:center;gap:10px;font-family:'Cairo',sans-serif;font-size:1.08rem;font-weight:900;line-height:1.45;text-align:center;box-sizing:border-box}
+.juz-title-read i{color:var(--primary);font-size:1.15rem}
+:is([data-theme="light"],[data-theme="modern_white"]) .juz-title-read{background:#fff;border-color:rgba(4,120,87,.25);color:#065F46}
+:is([data-theme="light"],[data-theme="modern_white"]) .juz-title-read i{color:#047857}
+[data-theme="eye_night"] .juz-title-read{background:#1B1E17;border-color:rgba(232,220,195,.18);color:#B7D3A8;box-shadow:none}
+[data-theme="eye_night"] .juz-title-read i{color:#7FB069}
+.quran-search-results{margin-bottom:10px;max-height:220px;overflow-y:auto;border:1px solid var(--card-border);border-radius:14px;background:var(--bg-card);color:var(--text-main);box-shadow:0 8px 24px rgba(15,23,42,.08)}
+:is([data-theme="light"],[data-theme="modern_white"]) .quran-search-results{background:#fff;border-color:rgba(4,120,87,.18)}
+[data-theme="eye_night"] .quran-search-results{background:#1B1E17;border-color:rgba(232,220,195,.16);box-shadow:none}
+.mushaf-toolbar-btn:disabled{opacity:.42;cursor:not-allowed}
+.mushaf-nav-btn:disabled{opacity:.45;cursor:not-allowed;transform:none}
+
+.juz-reader{text-align:justify;text-align-last:center;line-height:2.55;padding-inline:2px}
+.juz-surah-header{text-align:center;margin:30px auto 18px;padding:15px 10px 13px;border-top:1px solid rgba(180,83,9,.28);border-bottom:1px solid rgba(180,83,9,.28);background:linear-gradient(90deg,transparent,rgba(180,83,9,.06),transparent)}
+.juz-reader>.juz-surah-header:first-child{margin-top:2px}
+.juz-surah-title{margin:0;font-family:'Amiri',serif;font-size:1.55rem;line-height:1.65;color:var(--primary)}
+.juz-surah-start{margin-top:2px;font-family:'Cairo',sans-serif;font-size:.82rem;font-weight:700;line-height:1.6;color:var(--text-sec)}
+.juz-basmala{margin-top:7px;font-family:'Amiri',serif;font-size:1.45rem;line-height:1.9;color:var(--primary)}
+.juz-ayah{cursor:pointer}
+:is([data-theme="light"],[data-theme="modern_white"]) .juz-surah-header{border-color:rgba(180,83,9,.3);background:linear-gradient(90deg,transparent,#FFFBEB,transparent)}
+:is([data-theme="light"],[data-theme="modern_white"]) .juz-surah-title,:is([data-theme="light"],[data-theme="modern_white"]) .juz-basmala{color:#065F46}
+[data-theme="eye_night"] .juz-surah-header{border-color:rgba(201,168,76,.3);background:linear-gradient(90deg,transparent,rgba(201,168,76,.07),transparent)}
+[data-theme="eye_night"] .juz-surah-title,[data-theme="eye_night"] .juz-basmala{color:#B7D3A8}
+[data-theme="eye_night"] .juz-surah-start{color:#A89F8A}
+@media (max-width:520px){
+  .juz-grid{gap:10px}
+  .juz-card{min-height:122px;padding:15px 8px 13px;border-radius:18px}
+  .juz-reader{line-height:2.38;padding-inline:0}
+  .juz-surah-header{margin:24px auto 15px;padding:13px 6px 11px}
+  .juz-surah-title{font-size:1.38rem}
+  .juz-basmala{font-size:1.3rem}
+}
+@media (max-width:350px){
+  .juz-grid{gap:8px}
+  .juz-card{min-height:116px;padding-inline:5px}
+  .juz-card-title{font-size:1rem}
+  .juz-card-start{font-size:.84rem}
+}
+

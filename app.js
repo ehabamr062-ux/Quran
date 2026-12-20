@@ -342,7 +342,7 @@ const ensureHtml2Canvas = () => (typeof html2canvas !== 'undefined')
     ? Promise.resolve() : loadScriptOnce('https://html2canvas.hertzen.com/dist/html2canvas.min.js');
 // Full mushaf data (1.38MB) loads only when reading/searching/juz is opened.
 const ensureQuranData = () => (typeof QURAN_DATA !== 'undefined')
-    ? Promise.resolve() : loadScriptOnce('quran_data.js?v=44');
+    ? Promise.resolve() : loadScriptOnce('quran_data.js?v=46');
 
 // --- ALADHAN API: prayer times, Hijri dates, occasions, imsakiya ---
 // One explicit calendar method everywhere (Umm al-Qura, UAQ) so the home
@@ -353,6 +353,27 @@ const ensureQuranData = () => (typeof QURAN_DATA !== 'undefined')
 // would silently do nothing.
 const ALADHAN_API_BASE = 'https://api.aladhan.com/v1';
 const ALADHAN_CALENDAR_METHOD = 'UAQ';
+const VALID_PRAYER_METHODS = [1, 2, 3, 4, 5, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23];
+const SILENT_AUDIO_SRC = 'data:audio/mp3;base64,//NExAAAAANIAAAAAExBTUUzLjEwMKqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq';
+const ADHAN_VIBRATE_PATTERN = [300, 150, 300, 150, 600];
+function normalizePrayerMethod(value) {
+    const method = parseInt(value, 10);
+    return VALID_PRAYER_METHODS.includes(method) ? method : 5;
+}
+function normalizePrayerSchool(value) {
+    return parseInt(value, 10) === 1 ? 1 : 0;
+}
+function normalizeHijriAdjustment(value) {
+    const adj = parseInt(value, 10);
+    return [-2, -1, 0, 1, 2].includes(adj) ? adj : 0;
+}
+function vibrateIfEnabled(pattern) {
+    try {
+        if (localStorage.getItem('sound_enabled') === 'false') return false;
+        if (navigator.vibrate) return navigator.vibrate(pattern);
+    } catch (e) { /* vibration is best-effort */ }
+    return false;
+}
 const AR_GREGORIAN_MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 const AR_HIJRI_MONTHS = ['محرم', 'صفر', 'ربيع الأول', 'ربيع الآخر', 'جمادى الأولى', 'جمادى الآخرة', 'رجب', 'شعبان', 'رمضان', 'شوال', 'ذو القعدة', 'ذو الحجة'];
 const AR_WEEKDAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
@@ -778,6 +799,9 @@ async function loadSurahText(num, scrollToAyah = null) {
     
     const jTitle = document.getElementById('juz-title-read');
     if (jTitle) jTitle.style.display = 'none';
+    document.querySelector('.mushaf-select-wrap')?.classList.remove('juz-mode');
+    App.currentJuz = null;
+    setMushafNavMode('surah');
     
     App.currSurah = num;
     localStorage.setItem('current_surah_view', num);
@@ -979,7 +1003,7 @@ function toggleReadingMode() {
     const btn = document.getElementById('btn-exit-reading');
     if (document.body.classList.contains('reading-mode')) {
         if (btn) btn.style.display = 'block';
-        if (navigator.vibrate) navigator.vibrate(50);
+        vibrateIfEnabled(50);
     } else {
         if (btn) btn.style.display = 'none';
     }
@@ -1226,6 +1250,8 @@ function initApp() {
     // Load wake lock setting
     const wakeLockEnabled = localStorage.getItem('wakelock_enabled');
     document.getElementById('wakelock-toggle').checked = wakeLockEnabled === 'true';
+    updateBackgroundStatus();
+    updatePreNotifyStatus();
     // Browsers require a user gesture for wake lock/silent audio, so a
     // saved-on setting is activated on first interaction in unlockAudio().
 
@@ -1260,11 +1286,14 @@ function initApp() {
     updateCustomAdhanUi();
 
     // Load Hijri Adjustment
-    App.hijriAdj = parseInt(localStorage.getItem('hijri_adj') || '0');
+    App.hijriAdj = normalizeHijriAdjustment(localStorage.getItem('hijri_adj') || '0');
+    localStorage.setItem('hijri_adj', String(App.hijriAdj));
 
     // Load prayer calculation method/school (Egypt + majority school by default)
-    App.calcMethod = parseInt(localStorage.getItem('prayer_method') || '5');
-    App.calcSchool = parseInt(localStorage.getItem('prayer_school') || '0');
+    App.calcMethod = normalizePrayerMethod(localStorage.getItem('prayer_method') || '5');
+    App.calcSchool = normalizePrayerSchool(localStorage.getItem('prayer_school') || '0');
+    localStorage.setItem('prayer_method', String(App.calcMethod));
+    localStorage.setItem('prayer_school', String(App.calcSchool));
     const methodSel = document.getElementById('prayer-method-select');
     if (methodSel) methodSel.value = String(App.calcMethod);
     const schoolSel = document.getElementById('prayer-school-select');
@@ -1541,7 +1570,41 @@ async function fetchEgyptAuthorityTimes(date, lat, lng, school) {
     return { timings, place: day.place && day.place.name, status: day.status };
 }
 
+function buildAuthorityPrayerData(date, authority, method, school) {
+    const hijri = getHijriParts(date) || { day: 1, month: 1, year: 1448 };
+    const pad = n => String(n).padStart(2, '0');
+    return {
+        timings: authority.timings,
+        date: {
+            readable: `${pad(date.getDate())} ${AR_GREGORIAN_MONTHS[date.getMonth()]} ${date.getFullYear()}`,
+            gregorian: {
+                date: `${pad(date.getDate())}-${pad(date.getMonth() + 1)}-${date.getFullYear()}`,
+                day: String(date.getDate()),
+                month: { number: date.getMonth() + 1, en: '' },
+                year: String(date.getFullYear()),
+                weekday: { en: '' }
+            },
+            hijri: {
+                day: String(hijri.day),
+                month: { number: hijri.month, ar: AR_HIJRI_MONTHS[hijri.month - 1] || '', en: '' },
+                year: String(hijri.year),
+                weekday: { ar: AR_WEEKDAYS[date.getDay()] }
+            }
+        },
+        meta: {
+            timezone: 'Africa/Cairo',
+            method: { id: Number(method) },
+            school: Number(school) === 1 ? 'HANAFI' : 'STANDARD'
+        },
+        _source: 'egypt-survey-authority-table',
+        _sourcePlace: authority.place || '',
+        _sourceStatus: authority.status
+    };
+}
+
 async function fetchPrayerDay(date, lat, lng, method, school, hijriAdj) {
+    method = normalizePrayerMethod(method);
+    school = normalizePrayerSchool(school);
     const dateKey = localDateKey(date);
     const cached = readExactPrayerCache(date, lat, lng, method, school, hijriAdj);
     const requests = [fetchAladhanJson(`/timings/${prayerApiDate(date)}`, {
@@ -1558,17 +1621,22 @@ async function fetchPrayerDay(date, lat, lng, method, school, hijriAdj) {
     })];
     if (Number(method) === 5) requests.push(fetchEgyptAuthorityTimes(date, lat, lng, school));
     const results = await Promise.allSettled(requests);
-    const data = results[0].status === 'fulfilled' ? results[0].value : null;
+    let data = results[0].status === 'fulfilled' ? results[0].value : null;
+    if (!data && results[1] && results[1].status === 'fulfilled') {
+        // Aladhan down but the Egyptian Authority table answered: use it
+        // alone instead of throwing away valid printed times.
+        data = buildAuthorityPrayerData(date, results[1].value, method, school);
+    }
     if (!data) {
         if (cached) return cached;
         throw results[0].reason;
     }
-    if (results[1] && results[1].status === 'fulfilled') {
+    if (results[0].status === 'fulfilled' && results[1] && results[1].status === 'fulfilled') {
         data.timings = { ...data.timings, ...results[1].value.timings };
         data._source = 'egypt-survey-authority-table';
         data._sourcePlace = results[1].value.place || '';
         data._sourceStatus = results[1].value.status;
-    } else {
+    } else if (results[0].status === 'fulfilled') {
         data._source = 'aladhan';
     }
     data._dateKey = dateKey;
@@ -1668,9 +1736,9 @@ function initPrayerTimes() {
     if (savedLoc && Number.isFinite(Number(savedLoc.lat)) && Number.isFinite(Number(savedLoc.lng))) {
         App.location = { lat: Number(savedLoc.lat), lng: Number(savedLoc.lng) };
         App.qiblaOffset = calculateQibla(App.location.lat, App.location.lng);
-        if (statusEl) statusEl.innerText = 'موقع محفوظ';
+        if (statusEl) statusEl.innerText = 'المواقيت حسب موقعك المحفوظ';
     } else if (statusEl) {
-        statusEl.innerText = 'الموقع الافتراضي (القاهرة)';
+        statusEl.innerText = 'المواقيت حسب القاهرة افتراضياً — حدّد موقعك لو إنت في مدينة تانية';
     }
     fetchPrayers();
 
@@ -1693,7 +1761,7 @@ function initPrayerTimes() {
             localStorage.setItem('user_location', JSON.stringify(App.location));
             App.qiblaOffset = calculateQibla(App.location.lat, App.location.lng);
             const el = document.getElementById('location-status');
-            if (el) el.innerText = 'تم تحديد الموقع';
+            if (el) el.innerText = 'المواقيت حسب موقعك الحالي';
             if (moved) fetchPrayers();
         });
     }).catch(() => {
@@ -1724,9 +1792,12 @@ async function fetchPrayers() {
     const tomorrow = addLocalDays(today, 1);
     const lat = App.location ? App.location.lat : 30.0444;
     const lng = App.location ? App.location.lng : 31.2357;
-    const method = App.calcMethod;
-    const school = App.calcSchool;
-    const hijriAdj = App.hijriAdj || 0;
+    const method = normalizePrayerMethod(App.calcMethod);
+    const school = normalizePrayerSchool(App.calcSchool);
+    const hijriAdj = normalizeHijriAdjustment(App.hijriAdj || 0);
+    App.calcMethod = method;
+    App.calcSchool = school;
+    App.hijriAdj = hijriAdj;
 
     // Show only an exact cache immediately; never yesterday/another place.
     const cachedToday = readExactPrayerCache(today, lat, lng, method, school, hijriAdj);
@@ -1751,6 +1822,11 @@ async function fetchPrayers() {
         App.prayerData = null;
         App.tomorrowPrayerData = null;
         if (App.countdownInterval) clearInterval(App.countdownInterval);
+        // No valid times for this method/place (e.g. method changed
+        // offline): yesterday's-method alarms must not survive.
+        if (typeof Notifier !== 'undefined' && Notifier.cancelPrayerNotifications) {
+            Notifier.cancelPrayerNotifications().then(() => updateNotifyStatusUI()).catch(() => {});
+        }
         const listEl = document.getElementById('prayers-list');
         if (listEl) {
             listEl.innerHTML = '<div style="text-align:center; padding:10px; color:var(--accent); grid-column: 1 / -1;"><i class="fas fa-wifi-slash"></i> وضع عدم الاتصال<br><small>تعذر تحديث مواقيت النهاردة، ومش هنعرض مواقيت يوم تاني بدلها. اتصل بالإنترنت مرة واحدة عشان تتحدث.</small></div>';
@@ -1885,75 +1961,175 @@ function startCountdown() {
 
 function unlockAudio() {
     const a = document.getElementById('adhan-audio');
-    a.muted = true;
-    a.play().then(() => {
-        a.pause();
-        a.currentTime = 0;
-        a.muted = false;
-    }).catch(e => { });
+    if (a && !activeAdhanPlayer) {
+        a.muted = true;
+        a.play().then(() => {
+            a.pause();
+            a.currentTime = 0;
+            a.muted = false;
+        }).catch(e => { a.muted = false; });
+    }
+    const toggle = document.getElementById('wakelock-toggle');
+    if (toggle && toggle.checked) toggleWakeLock();
+}
 
-    if (document.getElementById('wakelock-toggle').checked) toggleWakeLock();
+let activeAdhanPlayer = null;
+let activeAdhanId = null;
+let adhanRestoreSilent = true;
+
+function stopCompetingAudioForAdhan() {
+    // Recitation
+    try {
+        if (App.audio && !App.audio.paused) App.audio.pause();
+        if (typeof updatePlayIcon === 'function') updatePlayIcon(false);
+        const vinyl = document.querySelector('.vinyl-record');
+        if (vinyl) vinyl.classList.remove('spinning');
+        const wave = document.getElementById('playing-animation');
+        if (wave) { wave.style.opacity = '0'; wave.classList.remove('pulse'); }
+        const glow = document.querySelector('.vinyl-glow-ring');
+        if (glow) { glow.style.opacity = '0'; glow.classList.remove('spinning'); }
+    } catch (e) { /* best-effort */ }
+    // Live radio: intentional stop, so its reconnect logic stays off.
+    try {
+        if (typeof radioWantPlaying !== 'undefined' && radioWantPlaying) {
+            radioWantPlaying = false;
+            if (typeof radioClearTimers === 'function') radioClearTimers();
+            const radioPlayer = document.getElementById('radio-player');
+            if (radioPlayer) radioPlayer.pause();
+            if (typeof radioSetIcons === 'function') radioSetIcons(false);
+            const descEl = document.getElementById('radio-desc');
+            if (descEl && typeof currentRadio !== 'undefined' && currentRadio) descEl.innerText = currentRadio.desc;
+        }
+    } catch (e) { /* best-effort */ }
+    try {
+        if (typeof stopSettingsReciterPreview === 'function') stopSettingsReciterPreview();
+    } catch (e) { /* best-effort */ }
+}
+
+function finishAdhanPlayback(player) {
+    if (activeAdhanPlayer !== player) return;
+    const silentAudio = document.getElementById('silent-audio');
+    const backgroundToggle = document.getElementById('wakelock-toggle');
+    const backgroundOn = !!(backgroundToggle && backgroundToggle.checked);
+    activeAdhanPlayer = null;
+    activeAdhanId = null;
+    if (player === silentAudio) {
+        // Always put the silent track back; never leave the adhan file
+        // looping quietly as the keep-alive track.
+        player.pause();
+        player.src = SILENT_AUDIO_SRC;
+        player.loop = true;
+        player.volume = 0.1;
+        if (backgroundOn && adhanRestoreSilent && !backgroundUserPaused) {
+            player.play().catch(() => updateBackgroundStatus());
+        }
+    }
+    adhanRestoreSilent = true;
+    updateBackgroundStatus();
+}
+
+function stopAdhanPlayback() {
+    const player = activeAdhanPlayer;
+    const standardPlayer = document.getElementById('adhan-audio');
+    if (player) {
+        try { player.pause(); player.currentTime = 0; } catch (e) { }
+        finishAdhanPlayback(player);
+    }
+    if (standardPlayer && standardPlayer !== player && !standardPlayer.paused) {
+        try { standardPlayer.pause(); standardPlayer.currentTime = 0; } catch (e) { }
+    }
+    if (navigator.vibrate) { try { navigator.vibrate(0); } catch (e) { } }
+}
+
+function checkAdhanDueNow() {
+    const now = Date.now();
+    const days = [App.prayerData, App.tomorrowPrayerData].filter(Boolean);
+    for (const dayData of days) {
+        for (const key of PRAYER_ADHAN_KEYS) {
+            const at = prayerInstantMs(dayData, key);
+            const diff = now - at;
+            if (Number.isFinite(at) && diff >= 0 && diff < 120000) {
+                playAdhan(key, PRAYER_NAMES_AR[key], `${prayerDataDateKey(dayData)}_${key}`);
+                return true;
+            }
+        }
+    }
+    return false;
 }
 
 function playAdhan(prayerKey, prayerName, eventId) {
     const adhanId = eventId || `${localDateKey(new Date())}_${prayerKey}`;
+    const soundEnabled = localStorage.getItem('sound_enabled') !== 'false';
+
+    // Notification is tracked separately from sound: muting the sound
+    // must not consume the event, so turning sound back on inside the
+    // 2-minute grace window still plays the adhan.
+    if (sessionStorage.getItem('last_adhan_notified') !== adhanId) {
+        sessionStorage.setItem('last_adhan_notified', adhanId);
+        if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+            try {
+                const notif = new Notification("تطبيق النور — حان وقت الصلاة", {
+                    body: `حان الآن موعد صلاة ${prayerName}`,
+                    icon: 'icon.png',
+                    badge: 'icon.png',
+                    requireInteraction: true,
+                    vibrate: soundEnabled ? ADHAN_VIBRATE_PATTERN : undefined
+                });
+                notif.onclick = function () { window.focus(); notif.close(); };
+            } catch (e) { }
+        }
+    }
+
+    if (!soundEnabled) return;
     if (sessionStorage.getItem('last_adhan_played') === adhanId) {
         App.lastAdhan = adhanId;
         return;
     }
+    if (activeAdhanPlayer && activeAdhanId === adhanId) return;
 
     App.lastAdhan = adhanId;
     sessionStorage.setItem('last_adhan_played', adhanId);
+    if (activeAdhanPlayer) stopAdhanPlayback();
+    stopCompetingAudioForAdhan();
+    vibrateIfEnabled(ADHAN_VIBRATE_PATTERN);
 
     let adhanSrc = localStorage.getItem('adhan_voice') || 'https://www.islamcan.com/audio/adhan/azan1.mp3';
     if (adhanSrc === 'custom') {
         adhanSrc = localStorage.getItem('custom_adhan_data') || 'https://www.islamcan.com/audio/adhan/azan1.mp3';
     }
-    const soundEnabled = localStorage.getItem('sound_enabled') !== 'false';
 
     const wakeLockEnabled = document.getElementById('wakelock-toggle').checked;
     const silentAudio = document.getElementById('silent-audio');
     const standardPlayer = document.getElementById('adhan-audio');
-    let activePlayer = standardPlayer;
-
-    if (wakeLockEnabled && silentAudio && !silentAudio.paused) {
-        activePlayer = silentAudio;
-        const restoreSilent = () => {
-            activePlayer.src = 'data:audio/mp3;base64,//NExAAAAANIAAAAAExBTUUzLjEwMKqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq';
-            activePlayer.loop = true;
-            activePlayer.volume = 0.1;
-            activePlayer.play().catch(e => { });
-            activePlayer.removeEventListener('ended', restoreSilent);
-        };
-        activePlayer.addEventListener('ended', restoreSilent);
-        activePlayer.loop = false;
-    }
+    let activePlayer = (wakeLockEnabled && silentAudio && !silentAudio.paused)
+        ? silentAudio : standardPlayer;
 
     const playWithFallback = (player, url, isRetry = false) => {
+        activeAdhanPlayer = player;
+        activeAdhanId = adhanId;
+        player.onended = () => finishAdhanPlayback(player);
+        player.loop = false;
+        player.muted = false;
         player.src = url;
         player.volume = 1.0;
-        player.play().catch(e => {
-            if (!isRetry) {
-                playWithFallback(player, 'https://www.islamcan.com/audio/adhan/azan2.mp3', true);
-            } else if (player === silentAudio) {
-                playWithFallback(standardPlayer, url, true);
-            }
-        });
+        const promise = player.play();
+        if (promise && promise.catch) {
+            promise.catch(e => {
+                if (!isRetry) {
+                    playWithFallback(player, 'https://www.islamcan.com/audio/adhan/azan2.mp3', true);
+                } else if (player === silentAudio && standardPlayer) {
+                    // Restore the silent track before moving the adhan.
+                    finishAdhanPlayback(silentAudio);
+                    playWithFallback(standardPlayer, url, true);
+                } else {
+                    finishAdhanPlayback(player);
+                }
+            });
+        }
     };
 
-    if (soundEnabled) playWithFallback(activePlayer, adhanSrc);
-
-    if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
-        try {
-            const notif = new Notification("تطبيق النور — حان وقت الصلاة", {
-                body: `حان الآن موعد صلاة ${prayerName}`,
-                icon: 'icon.png',
-                badge: 'icon.png',
-                requireInteraction: true
-            });
-            notif.onclick = function () { window.focus(); notif.close(); };
-        } catch (e) { }
-    }
+    playWithFallback(activePlayer, adhanSrc);
+    updateBackgroundStatus();
 }
 
 function manualPlayAdhan() {
@@ -1965,8 +2141,17 @@ function manualPlayAdhan() {
         src = localStorage.getItem('custom_adhan_data') || 'https://www.islamcan.com/audio/adhan/azan1.mp3';
     }
 
+    if (activeAdhanPlayer) stopAdhanPlayback();
+    stopCompetingAudioForAdhan();
+    activeAdhanPlayer = adhanAudio;
+    activeAdhanId = 'manual';
+    adhanAudio.onended = () => finishAdhanPlayback(adhanAudio);
+    adhanAudio.loop = false;
+    adhanAudio.muted = false;
+    adhanAudio.volume = 1.0;
     adhanAudio.src = src;
     adhanAudio.play().catch(e => {
+        finishAdhanPlayback(adhanAudio);
         showAppAlert("تعذر تشغيل الصوت. تأكد من تفعيل الصوت في المتصفح.");
     });
 }
@@ -2439,9 +2624,7 @@ function clickZikr(idx, target) {
         barEl.style.width = (curr / target) * 100 + "%";
 
         // Enhanced feedback
-        if (navigator.vibrate && localStorage.getItem('sound_enabled') !== 'false') {
-            navigator.vibrate(40);
-        }
+        vibrateIfEnabled(40);
 
         // Add visual feedback
         cardEl.classList.add('pulse');
@@ -2686,9 +2869,7 @@ function incrementDhikr() {
         }, 100);
     }
 
-    if (navigator.vibrate && localStorage.getItem('sound_enabled') !== 'false') {
-        navigator.vibrate([30, 50, 30]);
-    }
+    vibrateIfEnabled([30, 50, 30]);
 
     // Show encouragement message every 100 times
     if (App.dhikr[type].history[today] % 100 === 0) {
@@ -3140,102 +3321,293 @@ async function removeCustomDhikr(index) {
 function toggleSound() {
     const soundEnabled = document.getElementById('sound-toggle').checked;
     localStorage.setItem('sound_enabled', soundEnabled.toString());
-    if (!soundEnabled) stopAdhanTest();
+    if (!soundEnabled) {
+        // Stop the real adhan wherever it is playing (standard player
+        // or the background silent player), not just the test player.
+        stopAdhanPlayback();
+        stopAdhanTest();
+    } else {
+        // Turned back on inside the 2-minute grace window: play now.
+        checkAdhanDueNow();
+    }
+    // Refresh scheduled prayer notifications so their vibration
+    // matches the new setting.
+    if (typeof Notification !== 'undefined' && Notification.permission === 'granted'
+        && typeof Notifier !== 'undefined' && App.prayerData) {
+        Notifier.schedulePrayerNotifications().then(() => updateNotifyStatusUI()).catch(() => {});
+    }
     showToast(soundEnabled ? 'صوت الأذان والاهتزاز مفعّل' : 'صوت الأذان والاهتزاز متوقف');
+}
+
+function updatePreNotifyStatus() {
+    const status = document.getElementById('pre-notify-status');
+    if (!status) return;
+    const enabled = localStorage.getItem('pre_notify') !== 'false';
+    if (!enabled) {
+        status.textContent = 'تنبيه قبل الصلاة متوقف، ومفيش تنبيهات قبل الصلاة مجدولة.';
+        return;
+    }
+    if (!('Notification' in window)) {
+        status.textContent = 'متصفحك لا يدعم الإشعارات، فتنبيه قبل الصلاة مش هيوصل هنا.';
+        return;
+    }
+    if (Notification.permission === 'denied') {
+        status.textContent = 'الإشعارات محظورة من المتصفح. فعّلها من إعدادات المتصفح عشان تنبيه قبل الصلاة يوصلك.';
+        return;
+    }
+    if (Notification.permission !== 'granted') {
+        status.textContent = 'تنبيه قبل الصلاة جاهز، بس لازم تسمح بالإشعارات الأول.';
+        return;
+    }
+    try {
+        const upcoming = JSON.parse(localStorage.getItem('scheduled_alarms') || '[]')
+            .filter(a => /^pre_/.test(a.id) && a.fireAt > Date.now())
+            .sort((a, b) => a.fireAt - b.fireAt);
+        status.textContent = upcoming.length
+            ? 'تنبيه قبل الصلاة شغال. اللي جاي: ' + new Date(upcoming[0].fireAt).toLocaleString('ar-EG', { weekday: 'long', hour: 'numeric', minute: '2-digit' }) + '.'
+            : 'تنبيه قبل الصلاة شغال وبيتجدول لليوم وبكرة أول ما المواقيت توصل.';
+    } catch (e) {
+        status.textContent = 'تنبيه قبل الصلاة شغال وبيتجدول لليوم وبكرة.';
+    }
 }
 
 // Toggle pre-notification
 async function togglePreNotify() {
-    const enabled = document.getElementById('pre-notify-toggle').checked;
-    localStorage.setItem('pre_notify', enabled.toString());
-    localStorage.removeItem('notif_scheduled_date');
-    if (typeof Notifier !== 'undefined') {
-        for (const key of ['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha']) await Notifier.cancel('pre_' + key);
-        if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
-            await Notifier.schedulePrayerNotifications();
-            localStorage.setItem('notif_scheduled_date', new Date().toDateString());
-        }
+    const toggle = document.getElementById('pre-notify-toggle');
+    const enabled = !!toggle.checked;
+
+    if (!enabled) {
+        localStorage.setItem('pre_notify', 'false');
+        localStorage.removeItem('notif_scheduled_date');
+        // Cancel today AND tomorrow unconditionally: this must work
+        // even when permission is denied or times are not loaded.
+        if (typeof Notifier !== 'undefined') await Notifier.cancelPrePrayerNotifications();
+        updatePreNotifyStatus();
+        updateNotifyStatusUI();
+        showToast('تنبيه قبل الصلاة متوقف واتلغت تنبيهات النهاردة وبكرة');
+        return;
     }
-    showToast(enabled ? 'تنبيه قبل الصلاة مفعّل' : 'تنبيه قبل الصلاة متوقف');
+
+    if (!('Notification' in window)) {
+        toggle.checked = false;
+        localStorage.setItem('pre_notify', 'false');
+        updatePreNotifyStatus();
+        showToast('متصفحك لا يدعم الإشعارات', 3000);
+        return;
+    }
+    if (Notification.permission === 'denied') {
+        toggle.checked = false;
+        localStorage.setItem('pre_notify', 'false');
+        updatePreNotifyStatus();
+        updateNotifyStatusUI();
+        await showAppAlert('الإشعارات محظورة من المتصفح. دوس على أيقونة القفل جنب رابط التطبيق، وفعّل «الإشعارات»، وبعدين ارجع شغّل تنبيه قبل الصلاة.', { title: 'تفعيل الإشعارات' });
+        return;
+    }
+    const granted = await Notifier.requestPermission();
+    if (!granted) {
+        toggle.checked = false;
+        localStorage.setItem('pre_notify', 'false');
+        updatePreNotifyStatus();
+        updateNotifyStatusUI();
+        showToast('لازم تسمح بالإشعارات عشان تنبيه قبل الصلاة يوصلك', 3500);
+        return;
+    }
+    localStorage.setItem('pre_notify', 'true');
+    localStorage.removeItem('notif_scheduled_date');
+    await Notifier.init();
+    if (App.prayerData) {
+        await Notifier.schedulePrayerNotifications();
+        localStorage.setItem('notif_scheduled_date', new Date().toDateString());
+    } else if (typeof fetchPrayers === 'function') {
+        fetchPrayers();
+    }
+    updatePreNotifyStatus();
+    updateNotifyStatusUI();
+    showToast('تنبيه قبل الصلاة مفعّل قبل كل صلاة بـ15 دقيقة');
 }
 
 let wakeLock = null;
+let wakeLockRequestPromise = null;
+let backgroundUserPaused = false;
+let backgroundStatusMessage = '';
+
+function updateBackgroundStatus(message) {
+    if (typeof message === 'string') backgroundStatusMessage = message;
+    const toggle = document.getElementById('wakelock-toggle');
+    const status = document.getElementById('bg-status-text');
+    const dot = document.getElementById('bg-status');
+    const autoStatus = document.getElementById('auto-adhan-status');
+    const enabled = !!(toggle && toggle.checked);
+    const silentAudio = document.getElementById('silent-audio');
+    const silentPlaying = !!(silentAudio && !silentAudio.paused && activeAdhanPlayer !== silentAudio);
+    const adhanPlaying = !!activeAdhanPlayer;
+    let text = backgroundStatusMessage;
+    if (!enabled) {
+        text = 'وضع العمل في الخلفية متوقف.';
+    } else if (!text) {
+        if (adhanPlaying) text = 'الأذان شغال دلوقتي، ووضع الخلفية هيكمل بعده.';
+        else if (backgroundUserPaused) text = 'وقفت الصوت الصامت من شاشة القفل. دوس تشغيل أو اقفل وافتح الوضع عشان يرجع.';
+        else if (wakeLock && silentPlaying) text = 'وضع الخلفية شغال: الشاشة صاحية والصوت الصامت شغال. المتصفح أو توفير البطارية ممكن يوقفه برضه.';
+        else if (silentPlaying) text = 'الصوت الصامت شغال، لكن منع قفل الشاشة مش متاح أو اتحرر من النظام.';
+        else if (wakeLock) text = 'منع قفل الشاشة شغال، والصوت الصامت لسه ما اشتغلش.';
+        else text = 'وضع الخلفية محفوظ مفعّل، وهيبدأ بعد أول لمسة في التطبيق.';
+    }
+    if (status) status.textContent = text;
+    if (dot) {
+        dot.style.display = enabled ? 'inline-block' : 'none';
+        dot.style.background = (wakeLock || silentPlaying || adhanPlaying) ? '#22c55e' : '#f59e0b';
+    }
+    if (autoStatus) autoStatus.style.display = enabled ? 'block' : 'none';
+    return text;
+}
+
+async function requestScreenWakeLock() {
+    if (wakeLock) return wakeLock;
+    if (wakeLockRequestPromise) return wakeLockRequestPromise;
+    if (!('wakeLock' in navigator)) {
+        updateBackgroundStatus('المتصفح ده لا يدعم منع قفل الشاشة، فهنعتمد على الصوت الصامت بس.');
+        return null;
+    }
+    wakeLockRequestPromise = (async () => {
+        try {
+            const sentinel = await navigator.wakeLock.request('screen');
+            wakeLock = sentinel;
+            sentinel.addEventListener('release', () => {
+                if (wakeLock === sentinel) wakeLock = null;
+                const toggle = document.getElementById('wakelock-toggle');
+                if (toggle && toggle.checked && document.visibilityState === 'visible') {
+                    backgroundStatusMessage = '';
+                    updateBackgroundStatus();
+                    setTimeout(() => {
+                        const t = document.getElementById('wakelock-toggle');
+                        if (t && t.checked && document.visibilityState === 'visible' && !wakeLock) {
+                            requestScreenWakeLock().then(() => updateBackgroundStatus());
+                        }
+                    }, 1000);
+                } else {
+                    updateBackgroundStatus();
+                }
+            });
+            backgroundStatusMessage = '';
+            return sentinel;
+        } catch (err) {
+            console.log(err);
+            updateBackgroundStatus('المتصفح منع منع قفل الشاشة على الجهاز ده، فهنعتمد على الصوت الصامت بس.');
+            return null;
+        } finally {
+            wakeLockRequestPromise = null;
+            updateBackgroundStatus();
+        }
+    })();
+    return wakeLockRequestPromise;
+}
+
+async function startSilentKeepAlive() {
+    const silentAudio = document.getElementById('silent-audio');
+    if (!silentAudio || backgroundUserPaused) return false;
+    if (activeAdhanPlayer === silentAudio) {
+        updateBackgroundStatus();
+        return true;
+    }
+    if (!String(silentAudio.src || '').startsWith('data:audio')) silentAudio.src = SILENT_AUDIO_SRC;
+    silentAudio.loop = true;
+    silentAudio.muted = false;
+    silentAudio.volume = 0.1;
+    if (!silentAudio.paused) {
+        updateBackgroundStatus();
+        return true;
+    }
+    try {
+        await silentAudio.play();
+        backgroundStatusMessage = '';
+        if ('mediaSession' in navigator) {
+            try {
+                navigator.mediaSession.metadata = new MediaMetadata({
+                    title: 'تطبيق النور - نشط',
+                    artist: 'مراقبة الصلاة في الخلفية',
+                    album: 'انقر للعودة للتطبيق',
+                    artwork: [{ src: 'icon.png', sizes: '192x192', type: 'image/png' }]
+                });
+                navigator.mediaSession.playbackState = 'playing';
+                navigator.mediaSession.setActionHandler('play', () => {
+                    backgroundUserPaused = false;
+                    if (activeAdhanPlayer) activeAdhanPlayer.play().catch(() => {});
+                    else startSilentKeepAlive();
+                });
+                navigator.mediaSession.setActionHandler('pause', () => {
+                    if (activeAdhanPlayer) {
+                        activeAdhanPlayer.pause();
+                    } else {
+                        backgroundUserPaused = true;
+                        silentAudio.pause();
+                    }
+                    updateBackgroundStatus();
+                });
+            } catch (e) { /* media session is best-effort */ }
+        }
+        updateBackgroundStatus();
+        return true;
+    } catch (e) {
+        updateBackgroundStatus('المتصفح منع الصوت الصامت لحد أول لمسة في التطبيق.');
+        return false;
+    }
+}
+
 document.addEventListener('visibilitychange', () => {
     const toggle = document.getElementById('wakelock-toggle');
-    if (document.visibilityState === 'visible' && toggle && toggle.checked && !wakeLock) toggleWakeLock();
+    if (document.visibilityState === 'visible' && toggle && toggle.checked) {
+        if (!wakeLock) requestScreenWakeLock();
+        startSilentKeepAlive();
+    }
 });
-async function toggleWakeLock() {
-    const enabled = document.getElementById('wakelock-toggle').checked;
-    localStorage.setItem('wakelock_enabled', enabled.toString());
 
+async function toggleWakeLock() {
+    const toggle = document.getElementById('wakelock-toggle');
+    const enabled = !!toggle.checked;
+    localStorage.setItem('wakelock_enabled', enabled.toString());
     const silentAudio = document.getElementById('silent-audio');
-    const statusDot = document.getElementById('bg-status');
 
     if (enabled) {
-        // 1. محاولة منع إغلاق الشاشة (Screen Wake Lock)
-        try {
-            if ('wakeLock' in navigator) {
-                wakeLock = await navigator.wakeLock.request('screen');
-            }
-        } catch (err) { console.log(err); showToast('المتصفح منع وضع العمل في الخلفية على الجهاز ده'); }
-
-        // 2. تشغيل الصوت الصامت (لإبقاء المعالج يعمل في الخلفية)
-        if (silentAudio) {
-            silentAudio.volume = 0.1; // Ensure not zero
-            silentAudio.play().then(() => {
-                silentAudio.loop = true;
-                // Update Metadata for Lock Screen Control
-                if ('mediaSession' in navigator) {
-                    navigator.mediaSession.metadata = new MediaMetadata({
-                        title: 'تطبيق النور - نشط',
-                        artist: 'مراقبة الصلاة في الخلفية',
-                        album: 'انقر للعودة للتطبيق',
-                        artwork: [{ src: 'https://cdn-icons-png.flaticon.com/512/5146/5146011.png', sizes: '192x192', type: 'image/png' }]
-                    });
-                    navigator.mediaSession.playbackState = "playing";
-                    navigator.mediaSession.setActionHandler('play', () => silentAudio.play());
-                    navigator.mediaSession.setActionHandler('pause', () => { }); // Do nothing on pause
-                }
-            }).catch(e => {
-                console.log("Silent play waiting for interaction");
-                // Alert removed at user request to avoid startup interruption
-            });
-        }
-
-        // 3. مؤشر العمل في الخلفية (النقطة الخضراء)
-        if (statusDot) statusDot.style.display = 'inline-block';
-        if (document.getElementById('auto-adhan-status')) document.getElementById('auto-adhan-status').style.display = 'block';
-
-        // 4. تكرار التنشيط لضمان عدم توقف النظام (APK Keep Alive)
+        backgroundUserPaused = false;
+        adhanRestoreSilent = true;
+        await requestScreenWakeLock();
+        await startSilentKeepAlive();
         if (!App.keepAliveInterval) {
             App.keepAliveInterval = setInterval(() => {
-                // Revive if paused and not playing Quran
-                if (silentAudio && silentAudio.paused && !App.isPlaying) {
-                    silentAudio.play().catch(e => { });
-                }
+                const t = document.getElementById('wakelock-toggle');
+                if (!t || !t.checked || backgroundUserPaused) return;
+                if (activeAdhanPlayer === silentAudio) return;
+                if (silentAudio && silentAudio.paused) startSilentKeepAlive();
+                if (document.visibilityState === 'visible' && !wakeLock) requestScreenWakeLock();
             }, 10000);
         }
-    } else {
-        if (wakeLock) {
-            wakeLock.release();
-            wakeLock = null;
-        }
-        if (silentAudio) {
-            silentAudio.pause();
-        }
-
-        if ('mediaSession' in navigator) {
-            navigator.mediaSession.playbackState = "none";
-        }
-
-        if (statusDot) statusDot.style.display = 'none';
-        if (document.getElementById('auto-adhan-status')) document.getElementById('auto-adhan-status').style.display = 'none';
-
-        if (App.keepAliveInterval) {
-            clearInterval(App.keepAliveInterval);
-            App.keepAliveInterval = null;
-        }
+        updateBackgroundStatus();
+        return;
     }
+
+    if (App.keepAliveInterval) {
+        clearInterval(App.keepAliveInterval);
+        App.keepAliveInterval = null;
+    }
+    if (wakeLock) {
+        try { await wakeLock.release(); } catch (e) { }
+        wakeLock = null;
+    }
+    if (silentAudio && activeAdhanPlayer !== silentAudio) {
+        silentAudio.pause();
+        silentAudio.src = SILENT_AUDIO_SRC;
+        silentAudio.loop = true;
+        silentAudio.volume = 0.1;
+    } else if (silentAudio && activeAdhanPlayer === silentAudio) {
+        // Do not cut the adhan off; when it ends, finishAdhanPlayback
+        // resets the silent track and will not restart it while off.
+        adhanRestoreSilent = false;
+    }
+    if ('mediaSession' in navigator && !activeAdhanPlayer) {
+        try { navigator.mediaSession.playbackState = 'none'; } catch (e) { }
+    }
+    backgroundStatusMessage = '';
+    updateBackgroundStatus();
 }
 
 // Change adhan voice
@@ -3245,7 +3617,11 @@ function updateCustomAdhanUi() {
 }
 function stopAdhanTest() {
     const adhanAudio = document.getElementById('adhan-audio');
-    if (adhanAudio) { adhanAudio.pause(); adhanAudio.currentTime = 0; }
+    if (activeAdhanPlayer === adhanAudio && ['test', 'manual'].includes(activeAdhanId)) {
+        stopAdhanPlayback();
+    } else if (!activeAdhanPlayer && adhanAudio) {
+        adhanAudio.pause(); adhanAudio.currentTime = 0;
+    }
     const btn = document.getElementById('btn-test-adhan');
     if (btn) btn.innerHTML = '<i class="fas fa-play"></i> اختبار صوت الأذان';
 }
@@ -3548,7 +3924,8 @@ const Notifier = {
             icon: opts.icon || 'icon.png',
             badge: 'icon.png',
             url: opts.url || '/',
-            requireInteraction: opts.important || false
+            requireInteraction: opts.important || false,
+            vibrate: opts.vibrate || null
         };
         // Persist so future alarms are restored when the app reopens
         // (the Service Worker's in-memory list dies with it).
@@ -3567,6 +3944,7 @@ const Notifier = {
                 await this.sw.showNotification('تطبيق النور — ' + title, {
                     body, icon: alarm.icon, badge: alarm.badge, tag: id,
                     data: { url: alarm.url }, requireInteraction: alarm.requireInteraction,
+                    vibrate: alarm.vibrate || undefined,
                     showTrigger: new TimestampTrigger(fireAt)
                 });
                 return true; // OS/browser will fire it; no fallback timers needed
@@ -3593,7 +3971,8 @@ const Notifier = {
                 body, icon: opts.icon || 'icon.png', badge: opts.badge || 'icon.png',
                 tag: opts.tag || 'al-noor-instant', renotify: true,
                 data: { url: opts.url || './#home' },
-                requireInteraction: !!opts.important
+                requireInteraction: !!opts.important,
+                vibrate: opts.vibrate || undefined
             });
             return true;
         } catch (e) { console.warn('[Notifier] showNow failed:', e); return false; }
@@ -3602,6 +3981,9 @@ const Notifier = {
     // ── إلغاء إشعار ────────────────────────────────────────────
     async cancel(id) {
         if (this._timers[id]) { clearTimeout(this._timers[id]); delete this._timers[id]; }
+        if (!this.sw && 'serviceWorker' in navigator) {
+            try { this.sw = await navigator.serviceWorker.ready; } catch (e) { }
+        }
         try {
             const saved = JSON.parse(localStorage.getItem('scheduled_alarms') || '[]')
                 .filter(a => a.id !== id);
@@ -3612,6 +3994,23 @@ const Notifier = {
             existing?.forEach(n => n.close());
         } catch (e) { }
         this.sw?.active?.postMessage({ type: 'CANCEL_ALARM', payload: { id } });
+    },
+
+    async cancelPrePrayerNotifications() {
+        for (const suffix of ['', '_tomorrow']) {
+            for (const key of ['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha']) {
+                await this.cancel(`pre_${key}${suffix}`);
+            }
+        }
+    },
+
+    async cancelPrayerNotifications() {
+        for (const suffix of ['', '_tomorrow']) {
+            for (const key of ['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha']) {
+                await this.cancel(`prayer_${key}${suffix}`);
+                await this.cancel(`pre_${key}${suffix}`);
+            }
+        }
     },
 
     // ── تشغيل الفحص ────────────────────────────────────────────
@@ -3641,43 +4040,57 @@ const Notifier = {
 
         // Clear the previous location/method alarms first, so a stale
         // future alarm cannot survive a settings or location change.
-        for (const day of [{ suffix: '' }, { suffix: '_tomorrow' }]) {
-            for (const p of prayers) {
-                await this.cancel(`prayer_${p.key}${day.suffix}`);
-                await this.cancel(`pre_${p.key}${day.suffix}`);
-            }
-        }
+        await this.cancelPrayerNotifications();
 
         if (seq !== this._prayerScheduleSeq) return 0;
         for (const day of days) {
             for (const p of prayers) {
                 if (seq !== this._prayerScheduleSeq) return scheduled;
                 const fireAt = prayerInstantMs(day.data, p.key);
-                if (!Number.isFinite(fireAt) || fireAt <= Date.now()) continue;
-                await this.schedule(
-                    `prayer_${p.key}${day.suffix}`,
-                    p.name,
-                    `حان الآن وقت ${p.name.replace(/[🌙☀️🌤️🌅🌃]/g, '').trim()} — حيّ على الصلاة`,
-                    fireAt,
-                    { url: './#home', important: true }
-                );
-                scheduled++;
-                if (preNotify) {
+                if (!Number.isFinite(fireAt)) continue;
+                const soundEnabled = localStorage.getItem('sound_enabled') !== 'false';
+                if (fireAt > Date.now()) {
+                    await this.schedule(
+                        `prayer_${p.key}${day.suffix}`,
+                        p.name,
+                        `حان الآن وقت ${p.name.replace(/[🌙☀️🌤️🌅🌃]/g, '').trim()} — حيّ على الصلاة`,
+                        fireAt,
+                        { url: './#home', important: true, vibrate: soundEnabled ? ADHAN_VIBRATE_PATTERN : null }
+                    );
+                    scheduled++;
+                }
+                if (preNotify && fireAt > Date.now()) {
                     const preAt = fireAt - 15 * 60000;
+                    const preTitle = `⏰ تنبيه — ${p.name}`;
+                    const preBody = `بعد 15 دقيقة ${p.name.replace(/[🌙☀️🌤️🌅🌃]/g, '').trim()} — استعد للصلاة`;
                     if (preAt > Date.now()) {
                         await this.schedule(
                             `pre_${p.key}${day.suffix}`,
-                            `⏰ تنبيه — ${p.name}`,
-                            `بعد 15 دقيقة ${p.name.replace(/[🌙☀️🌤️🌅🌃]/g, '').trim()} — استعد للصلاة`,
+                            preTitle,
+                            preBody,
                             preAt,
-                            { url: './#home' }
+                            { url: './#home', vibrate: soundEnabled ? [200, 100, 200] : null }
                         );
+                    } else {
+                        // Enabled inside the last 15 minutes: notify now,
+                        // once per prayer event, instead of silently
+                        // skipping this prayer.
+                        const sentKey = 'pre_notify_sent_' + prayerDataDateKey(day.data) + '_' + p.key;
+                        if (localStorage.getItem(sentKey) !== String(fireAt)) {
+                            localStorage.setItem(sentKey, String(fireAt));
+                            await this.showNow('تطبيق النور — ' + preTitle, preBody, {
+                                url: './#home',
+                                tag: `pre_${p.key}${day.suffix}`,
+                                vibrate: soundEnabled ? [200, 100, 200] : undefined
+                            });
+                        }
                     }
                 }
             }
         }
 
         console.log('[Notifier] تم جدولة إشعارات الصلاة ✅');
+        updatePreNotifyStatus();
         return scheduled;
     },
 
@@ -3871,24 +4284,30 @@ function handleAdhanUpload(input) {
 }
 
 function changePrayerMethod(val) {
-    App.calcMethod = parseInt(val);
-    localStorage.setItem('prayer_method', App.calcMethod);
+    App.calcMethod = normalizePrayerMethod(val);
+    localStorage.setItem('prayer_method', String(App.calcMethod));
+    const methodSel = document.getElementById('prayer-method-select');
+    if (methodSel) methodSel.value = String(App.calcMethod);
     localStorage.removeItem('notif_scheduled_date'); // reschedule adhan alerts
     fetchPrayers();
     if (App.imsakiyaRows.length) initImsakiya();
 }
 
 function changePrayerSchool(val) {
-    App.calcSchool = parseInt(val);
-    localStorage.setItem('prayer_school', App.calcSchool);
+    App.calcSchool = normalizePrayerSchool(val);
+    localStorage.setItem('prayer_school', String(App.calcSchool));
+    const schoolSel = document.getElementById('prayer-school-select');
+    if (schoolSel) schoolSel.value = String(App.calcSchool);
     localStorage.removeItem('notif_scheduled_date'); // reschedule adhan alerts
     fetchPrayers();
     if (App.imsakiyaRows.length) initImsakiya();
 }
 
 function changeHijriAdjustment(val) {
-    App.hijriAdj = parseInt(val);
-    localStorage.setItem('hijri_adj', App.hijriAdj);
+    App.hijriAdj = normalizeHijriAdjustment(val);
+    localStorage.setItem('hijri_adj', String(App.hijriAdj));
+    const hijriSel = document.getElementById('hijri-adj-select');
+    if (hijriSel) hijriSel.value = String(App.hijriAdj);
     initHijriCalendar();
     fetchPrayers(); // Refresh to get new hijri date
     if (App.imsakiyaRows.length) initImsakiya();
@@ -3906,6 +4325,8 @@ function testAdhan() {
         return;
     }
     stopSettingsReciterPreview();
+    if (activeAdhanPlayer) stopAdhanPlayback();
+    stopCompetingAudioForAdhan();
     const selectedUrl = document.getElementById('adhan-voice-select').value;
     let playUrl = selectedUrl === 'custom' ? localStorage.getItem('custom_adhan_data') : selectedUrl;
     if (!playUrl) {
@@ -3920,6 +4341,8 @@ function testAdhan() {
     if (status) status.textContent = 'بنجهز صوت الأذان...';
     adhanAudio.muted = false;
     adhanAudio.volume = 1.0;
+    activeAdhanPlayer = adhanAudio;
+    activeAdhanId = 'test';
     adhanAudio.src = playUrl;
     adhanAudio.load();
     const p = adhanAudio.play();
@@ -5586,14 +6009,53 @@ const juzStart = [
 function initJuz() {
     const container = document.getElementById('juz-list');
     if (!container) return;
-    container.innerHTML = '';
-    juzStart.forEach((j, i) => {
-        container.innerHTML += `
-                <div class="card text-center" onclick="openJuz(${i})" style="cursor:pointer; transition:0.3s;">
-                    <div style="font-weight:bold; color:var(--primary); font-size:1.1rem;">الجزء ${i + 1}</div>
-                    <div style="font-size:0.8rem; color:var(--text-sec); margin-top:5px;">بداية: سورة ${surahNames[j.s - 1]}</div>
-                </div>`;
+    container.innerHTML = juzStart.map((j, i) => `
+        <button type="button" class="juz-card" onclick="openJuz(${i})" aria-label="فتح الجزء ${i + 1}">
+            <span class="juz-card-number">${(i + 1).toLocaleString('ar-EG')}</span>
+            <span class="juz-card-title">الجزء ${(i + 1).toLocaleString('ar-EG')}</span>
+            <span class="juz-card-start">يبدأ بسورة ${surahNames[j.s - 1]}</span>
+            <span class="juz-card-meta">من الآية ${j.a.toLocaleString('ar-EG')}</span>
+        </button>`).join('');
+}
+
+function setMushafNavMode(mode, juzNum = 1) {
+    const nextBtn = document.getElementById('mushaf-next-btn');
+    const prevBtn = document.getElementById('mushaf-prev-btn');
+    const tafseerBtn = document.getElementById('btn-tafseer');
+    if (tafseerBtn) {
+        tafseerBtn.disabled = mode === 'juz';
+        tafseerBtn.title = mode === 'juz' ? 'التفسير متاح عند قراءة سورة' : 'تفسير';
+        tafseerBtn.setAttribute('aria-disabled', mode === 'juz' ? 'true' : 'false');
+    }
+    if (!nextBtn || !prevBtn) return;
+    if (mode === 'juz') {
+        nextBtn.innerHTML = 'الجزء التالي <i class="fas fa-chevron-left"></i>';
+        prevBtn.innerHTML = '<i class="fas fa-chevron-right"></i> الجزء السابق';
+        nextBtn.disabled = juzNum >= 30;
+        prevBtn.disabled = juzNum <= 1;
+        nextBtn.onclick = () => { if (juzNum < 30) loadJuzText(juzNum + 1); };
+        prevBtn.onclick = () => { if (juzNum > 1) loadJuzText(juzNum - 1); };
+    } else {
+        nextBtn.innerHTML = 'السورة التالية <i class="fas fa-chevron-left"></i>';
+        prevBtn.innerHTML = '<i class="fas fa-chevron-right"></i> السورة السابقة';
+        nextBtn.disabled = false;
+        prevBtn.disabled = false;
+        nextBtn.onclick = () => changeSurahRead(1);
+        prevBtn.onclick = () => changeSurahRead(-1);
+    }
+}
+
+function ensureAyahOptionsListener(box) {
+    if (!box || box.dataset.hasDblClickListener) return;
+    box.addEventListener('dblclick', (e) => {
+        const target = e.target.closest('.ayah-span, .tafseer-box');
+        if (!target) return;
+        const sId = parseInt(target.getAttribute('data-s'));
+        const aId = parseInt(target.getAttribute('data-a'));
+        const text = decodeURIComponent(target.getAttribute('data-ayah') || '');
+        if (sId && aId) showAyahOptions(sId, aId, text);
     });
+    box.dataset.hasDblClickListener = 'true';
 }
 
 function openJuz(index) {
@@ -5660,10 +6122,14 @@ function getJuzAyahsOffline(juzNum) {
 }
 
 async function loadJuzText(juzNum) {
-    document.getElementById('surah-select-read').style.display = 'none';
+    App.currentJuz = juzNum;
+    document.querySelector('.mushaf-select-wrap')?.classList.add('juz-mode');
     const juzTitle = document.getElementById('juz-title-read');
-    juzTitle.style.display = 'block';
-    juzTitle.innerText = `الجزء ${juzNum}`;
+    juzTitle.style.display = 'flex';
+    juzTitle.innerHTML = `<i class="fas fa-book-quran" aria-hidden="true"></i><span>الجزء ${juzNum.toLocaleString('ar-EG')}</span>`;
+    const premiumHeader = document.getElementById('surah-info-premium');
+    if (premiumHeader) premiumHeader.style.display = 'none';
+    setMushafNavMode('juz', juzNum);
 
     const box = document.getElementById('quran-content');
     box.innerHTML = `<div class="flex-center" style="height:200px"><div class="spinner"></div></div>`;
@@ -5703,48 +6169,38 @@ async function loadJuzText(juzNum) {
 
 function renderJuz(ayahs, juzNum) {
     const box = document.getElementById('quran-content');
+    box.className = 'mushaf-text';
+    ensureAyahOptionsListener(box);
     const savedSize = localStorage.getItem('quran_font_size');
     if (savedSize) box.style.fontSize = savedSize + 'rem';
 
-    let html = '<div style="text-align:justify; padding:0 5px; line-height:2.4;">';
+    let html = '<div class="juz-reader">';
     let currentSurah = -1;
 
     ayahs.forEach(a => {
-        if (a.surah.number !== currentSurah) {
-            currentSurah = a.surah.number;
-            html += `</div>
-                        <div class="basmala-header" style="
-                            text-align: center; 
-                            margin: 30px auto 20px auto; 
-                            padding: 10px; 
-                            width: 100%; 
-                            background: radial-gradient(circle, rgba(255, 215, 0, 0.05) 0%, transparent 70%);
-                            border-bottom: 2px solid rgba(255, 215, 0, 0.2);
-                            border-top: 2px solid rgba(255, 215, 0, 0.2);
-                        ">
-                            <h3 style="color:var(--primary); font-family:'Amiri'; margin:0; padding-bottom:10px;">سورة ${a.surah.name.replace('سُورَةُ ', '').replace('سورة ', '')}</h3>
-                            ${(currentSurah !== 1 && currentSurah !== 9) ? `<div style="font-family:'Amiri'; color:var(--primary); font-size:1.5rem;">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</div>` : ''}
-                        </div>
-                    <div style="text-align:justify; padding:0 5px; line-height:2.4;">`;
+        const surahNumber = a.surah.number;
+        if (surahNumber !== currentSurah) {
+            currentSurah = surahNumber;
+            const surahName = String(a.surah.name || surahNames[surahNumber - 1] || '')
+                .replace('سُورَةُ ', '').replace('سورة ', '');
+            const startsAtFirstAyah = a.numberInSurah === 1;
+            const showBasmala = startsAtFirstAyah && currentSurah !== 1 && currentSurah !== 9;
+            html += `
+                <div class="juz-surah-header">
+                    <h3 class="juz-surah-title">سورة ${surahName}</h3>
+                    ${startsAtFirstAyah ? '' : `<div class="juz-surah-start">من الآية ${a.numberInSurah.toLocaleString('ar-EG')}</div>`}
+                    ${showBasmala ? '<div class="juz-basmala">بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ</div>' : ''}
+                </div>`;
         }
 
-        let t = a.text;
+        let text = a.text;
         if (currentSurah !== 1 && currentSurah !== 9 && a.numberInSurah === 1) {
-            t = t.replace(/^[\u0600-\u06FF\s]*بِسْمِ[\u0600-\u06FF\s]*ٱللَّهِ[\u0600-\u06FF\s]*ٱلرَّحْمَٰنِ[\u0600-\u06FF\s]*ٱلرَّحِيمِ[\u0600-\u06FF\s]*/, "")
-                .replace(/^[\u0600-\u06FF\s]*بِسْمِ[\u0600-\u06FF\s]*اللَّهِ[\u0600-\u06FF\s]*الرَّحْمَنِ[\u0600-\u06FF\s]*الرَّحِيمِ[\u0600-\u06FF\s]*/, "")
-                .replace("بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ", "")
-                .trim();
+            text = removeBasmala(text);
         }
-
-        html += `
-                    <span class="ayah-span" id="ayah-${a.numberInSurah}" data-ayah="${encodeURIComponent(t)}" ondblclick="showAyahOptions(${a.surah.number}, ${a.numberInSurah}, this.getAttribute('data-ayah'))" style="font-family:'Amiri', serif; font-size:1.6rem; margin-left:5px;">
-                        ${t} 
-                        <span class="verse-number" style="font-family:'Amiri', serif; color:var(--accent); font-size:1.2rem; margin:0 5px;">
-                            ﴿${a.numberInSurah.toLocaleString('ar-EG')}﴾
-                        </span> 
-                    </span>
-                `;
+        const verseNumber = a.numberInSurah.toLocaleString('ar-EG');
+        html += `<span class="ayah-span juz-ayah" id="ayah-${currentSurah}-${a.numberInSurah}" data-s="${currentSurah}" data-a="${a.numberInSurah}" data-ayah="${encodeURIComponent(a.text)}">${text}<span class="verse-num">${verseNumber}</span> </span>`;
     });
+
     html += '</div>';
     box.innerHTML = html;
 }
@@ -5902,7 +6358,7 @@ async function fetchImsakiyaDays(hijriYear, lat, lng, method, school, adj) {
         true
     );
     if (!days) throw new Error('Aladhan imsakiya data was incomplete or out of order');
-    if (adj === 0) return days;
+    if (adj === 0) return applyEgyptAuthorityToImsakiya(days, method, school);
 
     // Manual correction shifts the Gregorian dates of Ramadan. Fetch the
     // prayer timings for those actual shifted dates, instead of relabelling
@@ -5938,7 +6394,38 @@ async function fetchImsakiyaDays(hijriYear, lat, lng, method, school, adj) {
     });
     days = normalizeImsakiyaDays(days, hijriYear, true);
     if (!days) throw new Error('Shifted Aladhan imsakiya data was incomplete or out of order');
-    return days;
+    return applyEgyptAuthorityToImsakiya(days, method, school);
+}
+
+async function applyEgyptAuthorityToImsakiya(days, method, school) {
+    App.imsakiyaAuthorityCorrected = 0;
+    if (Number(method) !== 5 || !Array.isArray(days)) return days;
+    // Same printed Authority minutes as the daily prayer times, so the
+    // imsakiya cannot differ by a minute from the same day's times.
+    // Best-effort in small batches; any day the Authority source does
+    // not answer for keeps its Aladhan minute.
+    const corrected = days.map(dayData => ({ ...dayData, timings: { ...dayData.timings } }));
+    for (let start = 0; start < corrected.length; start += 5) {
+        const batch = corrected.slice(start, start + 5);
+        const settled = await Promise.allSettled(batch.map(dayData => {
+            const gregDate = parseGregorianDateParts(dayData.date.gregorian);
+            return fetchEgyptAuthorityTimes(gregDate, App.location.lat, App.location.lng, school);
+        }));
+        settled.forEach((result, i) => {
+            if (result.status !== 'fulfilled') return;
+            const dayData = batch[i];
+            Object.assign(dayData.timings, result.value.timings);
+            const fajr = parsePrayerClock(dayData.timings.Fajr);
+            if (fajr) {
+                const imsakMinutes = fajr.hour * 60 + fajr.minute - 10;
+                const h = Math.floor(((imsakMinutes % 1440) + 1440) % 1440 / 60);
+                const m = ((imsakMinutes % 60) + 60) % 60;
+                dayData.timings.Imsak = String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0');
+            }
+            App.imsakiyaAuthorityCorrected++;
+        });
+    }
+    return corrected;
 }
 
 async function initImsakiya() {
@@ -5954,11 +6441,11 @@ async function initImsakiya() {
     const requestId = ++imsakiyaRequestId;
     const lat = (App.location && Number.isFinite(App.location.lat)) ? App.location.lat : 30.0444;
     const lng = (App.location && Number.isFinite(App.location.lng)) ? App.location.lng : 31.2357;
-    const method = App.calcMethod || 5;
-    const school = App.calcSchool || 0;
-    const adj = App.hijriAdj || 0;
+    const method = normalizePrayerMethod(App.calcMethod || 5);
+    const school = normalizePrayerSchool(App.calcSchool || 0);
+    const adj = normalizeHijriAdjustment(App.hijriAdj || 0);
     const hasSavedLocation = !!localStorage.getItem('user_location');
-    const cacheKey = `aladhan_imsakiya_v1_${year}_${lat.toFixed(4)}_${lng.toFixed(4)}_${method}_${school}_${adj}`;
+    const cacheKey = `aladhan_imsakiya_v2_${year}_${lat.toFixed(4)}_${lng.toFixed(4)}_${method}_${school}_${adj}`;
 
     let cachedDays = null;
     const cached = readLocalJson(cacheKey);
@@ -5985,7 +6472,9 @@ async function initImsakiya() {
         renderImsakiyaDays(days, {
             year,
             hasSavedLocation,
-            sourceLabel: 'المصدر: Aladhan API • تقويم أم القرى'
+            sourceLabel: App.imsakiyaAuthorityCorrected
+                    ? 'المصدر: Aladhan API • تقويم أم القرى • دقائق الهيئة المصرية المطبوعة'
+                    : 'المصدر: Aladhan API • تقويم أم القرى'
         });
     } catch (e) {
         if (requestId !== imsakiyaRequestId) return;
@@ -6974,11 +7463,11 @@ function checkQuizAnswer(selectedIdx, btn) {
         quizState.score += (10 + (quizState.streak * 2));
         quizState.streak++;
         quizState.correct++;
-        if (navigator.vibrate) navigator.vibrate(50);
+        vibrateIfEnabled(50);
     } else {
         quizState.streak = 0;
         quizState.wrong++;
-        if (navigator.vibrate) navigator.vibrate([50, 50, 50]);
+        vibrateIfEnabled([50, 50, 50]);
     }
     updateScoreUI();
     renderQuizQuestion();
