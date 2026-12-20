@@ -1,7 +1,19 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl">
+<html lang="ar" dir="rtl" data-theme="light">
 
 <head>
+    <script>
+        // First visit: white daytime theme. A saved choice is applied before
+        // the stylesheet paints, so returning users keep their own theme.
+        (function () {
+            var theme = 'light';
+            try {
+                theme = localStorage.getItem('theme') || theme;
+                if (!localStorage.getItem('theme')) localStorage.setItem('theme', theme);
+            } catch (e) { /* Storage unavailable: keep the daytime default. */ }
+            document.documentElement.setAttribute('data-theme', theme);
+        })();
+    </script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="description" content="تطبيق النور الشامل: قرآن، استماع، أذكار، مواقيت، قبلة">
@@ -25,7 +37,7 @@
             window.__deferredInstallPrompt = event;
         });
     </script>
-    <link rel="stylesheet" href="style.css?v=34">
+    <link rel="stylesheet" href="style.css?v=42">
 </head>
 
 <body>
@@ -33,6 +45,10 @@
     <div id="loader">
         <img src="icon.png" alt="تطبيق النور" style="width: 120px; height: 120px; border-radius: 28px; margin-bottom: 25px; box-shadow: 0 10px 30px rgba(0,0,0,0.5);" class="loader-logo">
         <div class="spinner"></div>
+    </div>
+
+    <div id="offline-banner" hidden role="status" style="position:sticky; top:0; z-index:999; background:#92400e; color:#fff; text-align:center; padding:8px 12px; font-size:0.85rem; font-weight:700;">
+        أنت أوفلاين — المصحف والأذكار والتسبيح والقصص والمسابقات شغالة، والإذاعة والتلاوة محتاجة إنترنت
     </div>
 
     <div class="container">
@@ -802,6 +818,11 @@
                             oninput="filterNearestMosques(this.value)" autocomplete="off">
                     </div>
                     <p id="mosques-status" class="mosques-status"></p>
+                    <div id="mosques-location-help" class="mosques-location-help" hidden>
+                        <strong><i class="fas fa-location-dot"></i> تفعيل صلاحية الموقع</strong>
+                        <p id="mosques-location-help-text"></p>
+                        <button type="button" onclick="showNearestMosques()"><i class="fas fa-sync-alt"></i> حاول تاني بعد التفعيل</button>
+                    </div>
                     <div id="mosques-list" class="mosques-list"></div>
                     <a id="mosques-open-map" class="mosques-open-map" href="https://www.google.com/maps/search/mosques"
                         target="_blank" rel="noopener"><i class="fas fa-map-marked-alt"></i> فتح كل المساجد على الخريطة</a>
@@ -1696,7 +1717,10 @@
                 <div id="mini-reciter" style="font-size:0.7rem; color:var(--text-sec)">--</div>
             </div>
         </div>
-        <i class="fas fa-pause" id="mini-play-icon"></i>
+        <div class="mini-player-controls">
+            <i class="fas fa-pause" id="mini-play-icon"></i>
+            <button type="button" class="mini-player-close" onclick="closeMiniPlayer(event)" aria-label="إغلاق التلاوة" title="إغلاق التلاوة"><i class="fas fa-times" aria-hidden="true"></i></button>
+        </div>
     </div>
 
     <div class="nav-bar">
@@ -1712,7 +1736,7 @@
     <audio id="adhan-audio" preload="none"></audio>
     <audio id="silent-audio" preload="none" loop src="data:audio/mp3;base64,//NExAAAAANIAAAAAExBTUUzLjEwMKqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq"></audio>
 
-    <script src="app.js?v=34" defer></script>
+    <script src="app.js?v=42" defer></script>
 </body>
 
 </html>

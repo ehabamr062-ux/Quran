@@ -1,38 +1,62 @@
 // Bump this version (and the ?v= numbers in index.html) with every release,
 // otherwise users keep getting the old cached copy.
-const CACHE_NAME = 'al-noor-cache-v34';
+const CACHE_NAME = 'al-noor-cache-v42';
 // Tafseer cache survives app updates: a surah/ayah tafseer fetched once
 // stays available offline afterwards.
 const TAFSEER_CACHE = 'al-noor-tafseer-v1';
+// Runtime cache survives app updates: fonts, icon font, helper libraries
+// and API answers fetched once stay available offline afterwards.
+const RUNTIME_CACHE = 'al-noor-runtime-v1';
 const ASSETS = [
     './',
     './index.html',
     './style.css',
     './app.js',
+    './manifest.json',
     './icon.png'
-    // quran_data.js (1.38MB) is NOT precached: it downloads when the
-    // reading/search/juz section is first opened, then stays cached.
+];
+// Downloaded in the background on first open so the biggest part of the
+// app works offline afterwards: the full mushaf text plus the helper
+// libraries and fonts the sections need. Each one is best-effort: a
+// single failure never blocks installing the app shell.
+const OFFLINE_ASSETS = [
+    './quran_data.js',
+    'https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Cairo:wght@300;400;600;700&family=Tajawal:wght@300;400;500;700&display=swap',
+    'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css',
+    'https://cdn.jsdelivr.net/npm/chart.js',
+    'https://html2canvas.hertzen.com/dist/html2canvas.min.js'
 ];
 
-// Install Event - Cache all essential local assets
+async function cacheBestEffort(cache, urls) {
+    await Promise.allSettled(urls.map(async url => {
+        const request = new Request(url, { cache: 'reload' });
+        const response = await fetch(request);
+        if (response.status === 200 || response.type === 'opaque') {
+            await cache.put(request, response);
+        }
+    }));
+}
+
+// Install Event - Cache the app shell, then the offline pack
 self.addEventListener('install', event => {
     event.waitUntil(
-        caches.open(CACHE_NAME).then(cache => {
-            console.log('[Service Worker] Caching App Shell');
+        caches.open(CACHE_NAME).then(async cache => {
+            console.log('[Service Worker] Caching App Shell + Offline Pack');
             // cache: 'reload' bypasses the browser HTTP cache so a new
             // release is never precached from stale copies.
-            return cache.addAll(ASSETS.map(asset => new Request(asset, { cache: 'reload' })));
+            await cache.addAll(ASSETS.map(asset => new Request(asset, { cache: 'reload' })));
+            await cacheBestEffort(cache, OFFLINE_ASSETS);
         }).then(() => self.skipWaiting())
     );
 });
 
-// Activate Event - Delete any older caches
+// Activate Event - Delete older app caches, keep tafseer + runtime
 self.addEventListener('activate', event => {
     event.waitUntil(
         caches.keys().then(keys => {
             return Promise.all(
                 keys.map(key => {
-                    if (key !== CACHE_NAME && key !== TAFSEER_CACHE) {
+                    if (key !== CACHE_NAME && key !== TAFSEER_CACHE && key !== RUNTIME_CACHE) {
                         console.log('[Service Worker] Removing old cache:', key);
                         return caches.delete(key);
                     }
@@ -42,11 +66,21 @@ self.addEventListener('activate', event => {
     );
 });
 
-// Fetch Event - Network-First for app shell + external, Cache-First for heavy local assets
+function isLiveAudio(url, request) {
+    // Recitation files and live radio are streamed, never cached: they
+    // are huge / endless and range requests break cache storage.
+    return request.destination === 'audio'
+        || /\.mp3($|\?)/i.test(url.pathname)
+        || url.hostname.includes('qurango.net')
+        || url.hostname.includes('mp3quran.net');
+}
+
+// Fetch Event
 self.addEventListener('fetch', event => {
     if (event.request.method !== 'GET') return;
-    
+
     const url = new URL(event.request.url);
+    if (isLiveAudio(url, event.request)) return; // straight to network
 
     // Tafseer (ar.muyassar): cache-first in the permanent tafseer cache.
     if (url.hostname === 'api.alquran.cloud' && url.pathname.includes('ar.muyassar')) {
@@ -62,22 +96,34 @@ self.addEventListener('fetch', event => {
         return;
     }
 
-    // For external requests (like Google Fonts, FontAwesome, or APIs)
+    // External libraries/fonts/APIs: network-first so answers stay fresh,
+    // with the last saved copy served offline (prayer times, occasions,
+    // imsakiya, chart/image libraries, fonts and icon font).
     if (url.origin !== self.location.origin) {
         event.respondWith(
             fetch(event.request)
                 .then(response => {
-                    if (response.status === 200) {
+                    if (response.status === 200 || response.type === 'opaque') {
                         const copy = response.clone();
-                        caches.open(CACHE_NAME).then(cache => cache.put(event.request, copy));
+                        caches.open(RUNTIME_CACHE).then(cache => cache.put(event.request, copy)).catch(() => {});
                     }
                     return response;
                 })
-                .catch(() => caches.match(event.request))
+                .catch(async () => {
+                    const cached = await caches.match(event.request, { ignoreSearch: false });
+                    if (cached) return cached;
+                    return new Response(JSON.stringify({ offline: true }), {
+                        status: 503,
+                        headers: { 'Content-Type': 'application/json' }
+                    });
+                })
         );
-    } else if (
-        // App shell code: network-first so updates reach users immediately,
-        // falling back to the cached copy when offline.
+        return;
+    }
+
+    // App shell code: network-first so updates reach users immediately,
+    // falling back to the cached copy when offline.
+    if (
         event.request.mode === 'navigate' ||
         url.pathname.endsWith('/') ||
         url.pathname.endsWith('/index.html') ||
@@ -93,25 +139,34 @@ self.addEventListener('fetch', event => {
                     }
                     return response;
                 })
-                // ignoreSearch: index.html requests app.js?v=34 while the
+                // ignoreSearch: index.html requests app.js?v=42 while the
                 // precache stored plain app.js; both must match offline.
-                .catch(() => caches.match(event.request, { ignoreSearch: true }))
-        );
-    } else {
-        // Heavy/rarely-changing local assets (quran_data, icons): cache-first.
-        event.respondWith(
-            caches.match(event.request, { ignoreSearch: true }).then(cachedResponse => {
-                if (cachedResponse) return cachedResponse;
-                return fetch(event.request).then(response => {
-                    if (response.status === 200) {
-                        const copy = response.clone();
-                        caches.open(CACHE_NAME).then(cache => cache.put(event.request, copy));
+                .catch(async () => {
+                    const cached = await caches.match(event.request, { ignoreSearch: true });
+                    if (cached) return cached;
+                    if (event.request.mode === 'navigate') {
+                        return caches.match('./index.html', { ignoreSearch: true });
                     }
-                    return response;
-                });
-            })
+                    return new Response('', { status: 503 });
+                })
         );
+        return;
     }
+
+    // Heavy/rarely-changing local assets (quran_data, icons, manifest):
+    // cache-first, so the mushaf opens offline after the first visit.
+    event.respondWith(
+        caches.match(event.request, { ignoreSearch: true }).then(cachedResponse => {
+            if (cachedResponse) return cachedResponse;
+            return fetch(event.request).then(response => {
+                if (response.status === 200) {
+                    const copy = response.clone();
+                    caches.open(CACHE_NAME).then(cache => cache.put(event.request, copy));
+                }
+                return response;
+            });
+        })
+    );
 });
 
 // Alarm storage in Service Worker memory

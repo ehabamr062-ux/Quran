@@ -1027,6 +1027,42 @@ input {
     box-shadow: 0 5px 20px rgba(0, 0, 0, 0.5);
 }
 
+.mini-player-controls {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex: 0 0 auto;
+}
+
+.mini-player-close {
+    width: 40px;
+    height: 40px;
+    min-width: 40px;
+    margin: 0;
+    padding: 0;
+    border: 1px solid rgba(220, 38, 38, 0.35);
+    border-radius: 50%;
+    background: #FEF2F2;
+    color: #B91C1C;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1rem;
+    line-height: 1;
+    cursor: pointer;
+    box-shadow: none;
+}
+
+.mini-player-close:active {
+    transform: scale(0.94);
+}
+
+[data-theme="eye_night"] .mini-player-close {
+    background: rgba(185, 28, 28, 0.18);
+    border-color: rgba(248, 113, 113, 0.45);
+    color: #FCA5A5;
+}
+
 /* Tafseer Styles */
 .tafseer-box {
     background: rgba(255, 255, 255, 0.03);
@@ -3014,6 +3050,12 @@ button[hidden],.app-dialog-actions button[hidden]{display:none!important}
 .mosques-search-wrap i{position:absolute;top:50%;inset-inline-start:14px;transform:translateY(-50%);color:var(--primary);pointer-events:none}
 .mosques-search-wrap input{padding-inline-start:42px;margin-bottom:8px}
 .mosques-status{color:var(--text-sec);font-size:.86rem;line-height:1.7;margin:4px 0 12px}
+.mosques-location-help{margin:0 0 14px;padding:14px;border:1px solid rgba(217,119,6,.35);border-radius:16px;background:rgba(245,158,11,.1);color:var(--text-main);text-align:start}
+.mosques-location-help[hidden]{display:none}
+.mosques-location-help strong{display:flex;align-items:center;gap:8px;color:var(--text-main);font-family:'Cairo',sans-serif}
+.mosques-location-help strong i{color:#D97706}
+.mosques-location-help p{margin:8px 0 12px;color:var(--text-sec);font-size:.88rem;line-height:1.85;white-space:pre-line}
+.mosques-location-help button{width:100%;margin:0;border-radius:12px;padding:12px 14px;background:var(--primary);color:#fff;font-weight:800}
 .mosques-list{display:flex;flex-direction:column;gap:10px;max-height:520px;overflow:auto;padding-inline-end:2px}
 .mosque-card{display:flex;gap:12px;align-items:flex-start;background:var(--bg-card);border:1px solid var(--card-border);border-radius:16px;padding:13px}
 :is([data-theme="light"],[data-theme="modern_white"]) .mosque-card{background:#F8FAFC;border-color:rgba(4,120,87,.16)}
@@ -3101,7 +3143,7 @@ button[hidden],.app-dialog-actions button[hidden]{display:none!important}
 .settings-hero-icon{width:58px;height:58px;margin:0 auto 10px;display:flex;align-items:center;justify-content:center;border-radius:19px;background:linear-gradient(135deg,#047857,#065F46);color:#fff;font-size:1.35rem;box-shadow:0 10px 26px rgba(4,120,87,.28)}
 .settings-hero h2{margin:0 0 5px;font-family:'Cairo',sans-serif;color:var(--text-main);font-size:1.65rem}
 .settings-hero p{margin:0 auto;max-width:520px;color:var(--text-sec);line-height:1.75;font-size:.92rem}
-#p-settings .settings-tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;overflow:visible;padding:7px;margin:0 0 18px;border:1px solid var(--card-border);border-radius:20px;background:var(--bg-card);box-shadow:0 8px 28px rgba(15,23,42,.08);position:sticky;top:64px;z-index:30;backdrop-filter:blur(14px)}
+#p-settings .settings-tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;overflow:visible;padding:7px;margin:0 0 18px;border:1px solid var(--card-border);border-radius:20px;background:var(--bg-card);box-shadow:0 8px 28px rgba(15,23,42,.08);position:relative;z-index:1}
 #p-settings .settings-tab{width:auto;margin:0;padding:11px 5px;border:1px solid transparent;border-radius:15px;background:transparent;color:var(--text-sec);font-family:'Cairo',sans-serif;font-size:.9rem;font-weight:800;display:flex;align-items:center;justify-content:center;gap:7px;cursor:pointer;transition:background .2s,color .2s,transform .2s}
 #p-settings .settings-tab:hover{transform:translateY(-1px);color:var(--primary)}
 #p-settings .settings-tab.active{background:linear-gradient(135deg,#047857,#065F46);color:#fff;border-color:#047857;box-shadow:0 7px 18px rgba(4,120,87,.3)}
@@ -3138,10 +3180,10 @@ button[hidden],.app-dialog-actions button[hidden]{display:none!important}
 .settings-share-actions{display:grid;grid-template-columns:1.35fr .85fr;gap:10px}
 .settings-share-btn{width:auto;margin:0;padding:14px 12px;border-radius:16px;background:linear-gradient(135deg,#047857,#065F46);color:#fff;font-family:'Cairo',sans-serif;font-weight:900;box-shadow:0 9px 22px rgba(4,120,87,.3)}
 .settings-copy-link-btn{width:auto;margin:0;padding:14px 12px;border-radius:16px;font-family:'Cairo',sans-serif;font-weight:900}
-:is([data-theme="light"],[data-theme="modern_white"]) #p-settings .settings-tabs{background:rgba(255,255,255,.94);border-color:rgba(4,120,87,.16)}
+:is([data-theme="light"],[data-theme="modern_white"]) #p-settings .settings-tabs{background:#fff;border-color:rgba(4,120,87,.16)}
 :is([data-theme="light"],[data-theme="modern_white"]) #p-settings .settings-row{background:#F8FAFC;border-color:rgba(4,120,87,.14)}
 :is([data-theme="light"],[data-theme="modern_white"]) .settings-font-preview{background:#FFFEF7;border-color:rgba(4,120,87,.18)}
-[data-theme="eye_night"] #p-settings .settings-tabs{background:rgba(27,30,23,.96)}
+[data-theme="eye_night"] #p-settings .settings-tabs{background:#1B1E17}
 [data-theme="eye_night"] #p-settings .settings-row{background:rgba(232,220,195,.05)}
 @media (max-width:560px){
   #p-settings .settings-tab{flex-direction:column;gap:3px;padding:9px 2px;font-size:.8rem}
@@ -3327,3 +3369,33 @@ button.secondary{color:var(--text-main);-webkit-text-fill-color:var(--text-main)
 
 .daily-verse-time-input{width:100%;min-height:48px;border-radius:14px;padding:10px 12px;font-family:'Cairo',sans-serif;font-size:1rem;background:var(--bg-card);color:var(--text-main);border:1px solid var(--card-border);box-sizing:border-box}
 .daily-verse-time-input:disabled{opacity:.55;cursor:not-allowed}
+
+/* ===== v36: settings tabs stay fixed at the top without covering text ===== */
+/* overflow-x:clip (unlike hidden) does not create a scroll container,
+   so position:sticky keeps working against the page scroll. */
+html,body{overflow-x:clip}
+#p-settings .settings-tabs{
+  position:sticky;
+  top:calc(env(safe-area-inset-top,0px) + 8px);
+  z-index:900;
+  isolation:isolate;
+  margin-bottom:18px;
+  /* Layer the translucent card color over the solid page color so the
+     bar itself is fully opaque in every theme. */
+  background:linear-gradient(var(--bg-card),var(--bg-card)),var(--bg-body);
+}
+/* Solid full-width backdrop behind/around the rounded bar: while scrolling,
+   page text disappears under this strip instead of showing through the
+   gap above the bar or peeking around its rounded corners and sides. */
+#p-settings .settings-tabs::before{
+  content:"";
+  position:absolute;
+  z-index:-1;
+  top:calc(-8px - env(safe-area-inset-top,0px));
+  bottom:-10px;
+  left:50%;
+  width:100vw;
+  transform:translateX(-50%);
+  background:var(--bg-body);
+  pointer-events:none;
+}

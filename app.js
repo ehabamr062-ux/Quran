@@ -342,7 +342,7 @@ const ensureHtml2Canvas = () => (typeof html2canvas !== 'undefined')
     ? Promise.resolve() : loadScriptOnce('https://html2canvas.hertzen.com/dist/html2canvas.min.js');
 // Full mushaf data (1.38MB) loads only when reading/searching/juz is opened.
 const ensureQuranData = () => (typeof QURAN_DATA !== 'undefined')
-    ? Promise.resolve() : loadScriptOnce('quran_data.js?v=34');
+    ? Promise.resolve() : loadScriptOnce('quran_data.js?v=42');
 
 // --- ALADHAN API: prayer times, Hijri dates, occasions, imsakiya ---
 // One explicit calendar method everywhere (Umm al-Qura, UAQ) so the home
@@ -1198,8 +1198,9 @@ function initStories() {
 }
 
 function initApp() {
-    // Load saved theme (Defaults to royal_blue Royal Blue at user request)
-    if (!localStorage.getItem('design_v8')) { localStorage.setItem('theme', 'light'); localStorage.setItem('design_v8', '1'); }
+    // First visit defaults to the white daytime theme; after that, the
+    // user's saved choice is always preserved.
+    if (!localStorage.getItem('design_v8')) localStorage.setItem('design_v8', '1');
     const savedTheme = localStorage.getItem('theme') || 'light';
     changeTheme(savedTheme);
     document.getElementById('theme-select').value = savedTheme;
@@ -1576,6 +1577,84 @@ async function fetchPrayerDay(date, lat, lng, method, school, hijriAdj) {
     return data;
 }
 
+
+// --- LOCATION PERMISSION ---
+// Turning the phone GPS on is not the same as allowing this site to use
+// location. Chrome remembers a site-level denial and will not show the
+// prompt again until the user changes it in site settings, so the app
+// must say exactly where to change it instead of repeating "allow it".
+let locationPermissionStatus = null;
+let locationPermissionWatcherStarted = false;
+let pendingNearestMosquesAfterPermission = false;
+
+function isLocationPermissionDenied(err) {
+    return !!err && err.code === 1; // GeolocationPositionError.PERMISSION_DENIED
+}
+function locationPermissionHelpText(context = 'للبحث عن أقرب المساجد') {
+    return 'صلاحية الموقع للموقع ده مرفوضة من المتصفح ' + context + '.\n' +
+        'تشغيل GPS لوحده مش كفاية، لازم تسمح للموقع نفسه.\n\n' +
+        'فعّلها كده في كروم:\n' +
+        '١) دوس أيقونة الإعدادات أو القفل جنب عنوان الموقع فوق.\n' +
+        '٢) اختار «الأذونات» ثم «الموقع» وخلّيه «السماح».\n' +
+        '٣) لو اختيار الموقع مش ظاهر: من ⋮ ثم «الإعدادات» ثم «إعدادات المواقع» ثم «الموقع»، وشيل الموقع ده من المحظور أو خلّيه «اسأل».\n' +
+        '٤) ارجع هنا ودوس «حاول تاني بعد التفعيل».\n\n' +
+        'لو فاتح من أيقونة التطبيق ومفيش شريط عنوان، افتح نفس الرابط في كروم وفعّل الصلاحية هناك، وبعدين ارجع للتطبيق.\n' +
+        'ولو لسه مرفوضة، اتأكد من إعدادات الهاتف > التطبيقات > Chrome > الأذونات > الموقع > السماح.';
+}
+async function getLocationPermissionState() {
+    if (!navigator.permissions || typeof navigator.permissions.query !== 'function') return null;
+    try {
+        locationPermissionStatus = await navigator.permissions.query({ name: 'geolocation' });
+        return locationPermissionStatus.state;
+    } catch (e) {
+        return null;
+    }
+}
+async function watchLocationPermission() {
+    if (locationPermissionWatcherStarted) return;
+    locationPermissionWatcherStarted = true;
+    await getLocationPermissionState();
+    if (!locationPermissionStatus) return;
+    locationPermissionStatus.onchange = () => {
+        if (locationPermissionStatus.state !== 'granted') return;
+        showMosquesLocationHelp(false);
+        if (pendingNearestMosquesAfterPermission) {
+            pendingNearestMosquesAfterPermission = false;
+            showNearestMosques();
+        }
+    };
+}
+function requestCurrentPositionOnce(options) {
+    return new Promise((resolve, reject) =>
+        navigator.geolocation.getCurrentPosition(resolve, reject, options));
+}
+async function requestCurrentLocation() {
+    if (!navigator.geolocation) {
+        const err = new Error('geolocation unsupported');
+        err.code = 2;
+        throw err;
+    }
+    try {
+        return await requestCurrentPositionOnce({
+            enableHighAccuracy: true, timeout: 10000, maximumAge: 60000
+        });
+    } catch (err) {
+        if (isLocationPermissionDenied(err)) throw err;
+        // Indoors / weak GPS: a high-accuracy fix can time out even after
+        // the user allowed location. Retry once with the network location
+        // and a longer window instead of failing the whole search.
+        return requestCurrentPositionOnce({
+            enableHighAccuracy: false, timeout: 20000, maximumAge: 300000
+        });
+    }
+}
+function showMosquesLocationHelp(show = true, message = '') {
+    const help = document.getElementById('mosques-location-help');
+    const text = document.getElementById('mosques-location-help-text');
+    if (text && message) text.textContent = message;
+    if (help) help.hidden = !show;
+}
+
 function initPrayerTimes() {
     // Default location fallback: Cairo, Egypt
     App.location = { lat: 30.0444, lng: 31.2357 };
@@ -1593,8 +1672,15 @@ function initPrayerTimes() {
     }
     fetchPrayers();
 
-    if (navigator.geolocation) {
-        navigator.geolocation.getCurrentPosition(pos => {
+    // Do not prompt for location on app startup: an early denial is
+    // remembered by Chrome and then nearest mosques/qibla look broken
+    // even after GPS is turned on. Refresh silently only when permission
+    // was already granted; otherwise wait for the user's own tap on
+    // qibla or nearest mosques.
+    watchLocationPermission();
+    getLocationPermissionState().then(state => {
+        if (state !== 'granted') return;
+        return requestCurrentLocation().then(pos => {
             const nextLocation = {
                 lat: Number(pos.coords.latitude.toFixed(6)),
                 lng: Number(pos.coords.longitude.toFixed(6))
@@ -1607,10 +1693,27 @@ function initPrayerTimes() {
             const el = document.getElementById('location-status');
             if (el) el.innerText = 'تم تحديد الموقع';
             if (moved) fetchPrayers();
-        }, () => {
-            // Geolocation failed or denied: keep the saved/default location.
-        }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 300000 });
-    }
+        });
+    }).catch(() => {
+        // Keep the saved/default location.
+    });
+}
+
+// While online, quietly save the next week's prayer times so the
+// times, countdown and adhan keep working offline for days, not hours.
+let _prayerWeekPrefetching = false;
+function prefetchPrayerWeek(lat, lng, method, school, hijriAdj) {
+    if (_prayerWeekPrefetching || !navigator.onLine) return;
+    _prayerWeekPrefetching = true;
+    (async () => {
+        try {
+            for (let offset = 2; offset <= 7; offset++) {
+                const day = addLocalDays(new Date(), offset);
+                if (readExactPrayerCache(day, lat, lng, method, school, hijriAdj)) continue;
+                await fetchPrayerDay(day, lat, lng, method, school, hijriAdj).catch(() => null);
+            }
+        } finally { _prayerWeekPrefetching = false; }
+    })();
 }
 
 async function fetchPrayers() {
@@ -1640,6 +1743,7 @@ async function fetchPrayers() {
     const tomorrowData = results[1].status === 'fulfilled' ? results[1].value : cachedTomorrow;
     if (todayData) {
         renderPrayers(todayData, tomorrowData);
+        prefetchPrayerWeek(lat, lng, method, school, hijriAdj);
     } else {
         App.prayerTimes = null;
         App.prayerData = null;
@@ -1871,6 +1975,10 @@ function togglePlay() {
     const glow = document.querySelector('.vinyl-glow-ring');
 
     if (App.audio.paused) {
+        if (!navigator.onLine) {
+            showAppAlert('التلاوة الصوتية محتاجة إنترنت. المصحف والأذكار والتسبيح والقصص والمسابقات شغالة أوفلاين عادي.', { title: 'أنت أوفلاين' });
+            return;
+        }
         if (!App.audio.src) updatePlayerSource();
         App.audio.play();
         if (vinyl) vinyl.classList.add('spinning');
@@ -1884,6 +1992,23 @@ function togglePlay() {
         if (wave) wave.classList.remove('pulse');
         if (glow) { glow.style.opacity = '0'; glow.classList.remove('spinning'); }
     }
+}
+
+function closeMiniPlayer(event) {
+    if (event) {
+        event.preventDefault();
+        event.stopPropagation();
+    }
+
+    if (App.audio) {
+        App.audio.pause();
+        App.audio.removeAttribute('src');
+        App.audio.load();
+    }
+    updatePlayIcon(false);
+
+    const mini = document.getElementById('mini-player');
+    if (mini) mini.style.display = 'none';
 }
 
 function updatePlayIcon(playing) {
@@ -3169,6 +3294,10 @@ function changeReciterFromSettings(url) {
     showToast('تم تغيير القارئ إلى ' + selectedReciterName() + ' ✓');
 }
 function testSettingsReciter() {
+    if (!navigator.onLine && !(_settingsReciterPreview && !_settingsReciterPreview.paused)) {
+        showAppAlert('تجربة صوت القارئ محتاجة إنترنت.', { title: 'أنت أوفلاين' });
+        return;
+    }
     if (_settingsReciterPreview && !_settingsReciterPreview.paused) {
         stopSettingsReciterPreview();
         return;
@@ -4627,7 +4756,7 @@ function renderThemeSelector() {
     const grid = document.getElementById('theme-grid-visual');
     if (!grid) return;
 
-    const currentTheme = localStorage.getItem('theme') || 'royal_blue';
+    const currentTheme = localStorage.getItem('theme') || 'light';
 
     grid.innerHTML = '';
     themesList.forEach(t => {
@@ -4714,7 +4843,7 @@ function setQuranFontSizePx(px) {
 }
 
 function loadTheme() {
-    const savedTheme = localStorage.getItem('theme') || 'night';
+    const savedTheme = localStorage.getItem('theme') || 'light';
     document.documentElement.setAttribute('data-theme', savedTheme);
 }
 
@@ -5882,8 +6011,24 @@ function changeImsakiyaYear(dir) {
     initImsakiya();
 }
 
+function openListenFromRuqyah(button) {
+    const modal = button && button.closest ? button.closest('[data-ruqyah-modal]') : null;
+    if (modal) modal.remove();
+
+    navTo('listen');
+    const surahSelect = document.getElementById('surah-select-audio');
+    if (surahSelect) surahSelect.value = '1';
+
+    if (!navigator.onLine) {
+        showAppAlert('التلاوة الصوتية محتاجة إنترنت. المصحف والأذكار والتسبيح والقصص والمسابقات شغالة أوفلاين عادي.', { title: 'أنت أوفلاين' });
+        return;
+    }
+    updatePlayerSource(true);
+}
+
 function showRuqyah() {
     const modal = document.createElement('div');
+    modal.dataset.ruqyahModal = 'true';
     modal.style.cssText = `position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.9); z-index: 10000; display: flex; justify-content: center; align-items: center; padding: 20px; backdrop-filter: blur(5px); animation: fadeIn 0.3s;`;
 
     const ruqyahData = {
@@ -5918,7 +6063,7 @@ function showRuqyah() {
                     </div>
 
                     <div style="margin-top:15px; border-top:1px solid rgba(255,255,255,0.1); padding-top:15px;">
-                        <button onclick="navTo('listen'); document.getElementById('surah-select-audio').value=1; updatePlayerSource();" style="margin-bottom:10px;"><i class="fas fa-play"></i> الانتقال للاستماع وتشغيل الفاتحة</button>
+                        <button onclick="openListenFromRuqyah(this)" style="margin-bottom:10px;"><i class="fas fa-play"></i> الانتقال للاستماع وتشغيل الفاتحة</button>
                         <button class="secondary" onclick="this.parentElement.parentElement.parentElement.remove()">إغلاق</button>
                     </div>
                 </div>`;
@@ -6360,28 +6505,42 @@ function refreshQiblaLocation(options = {}) {
         return Promise.resolve(false);
     }
     setQiblaLocationStatus('جاري تحديث موقعك لحساب القبلة بدقة...');
-    qiblaLocationRequest = new Promise(resolve => {
-        navigator.geolocation.getCurrentPosition(pos => {
+    const request = (async () => {
+        try {
+            watchLocationPermission();
+            const permissionState = await getLocationPermissionState();
+            if (permissionState === 'denied') {
+                const err = new Error('location permission denied');
+                err.code = 1;
+                throw err;
+            }
+            if (permissionState === 'prompt') {
+                setQiblaLocationStatus('هيظهر طلب السماح بالموقع، اختار «السماح» عشان القبلة تتحسب على مكانك الحالي...');
+            }
+            const pos = await requestCurrentLocation();
             App.location = { lat: pos.coords.latitude, lng: pos.coords.longitude };
             localStorage.setItem('user_location', JSON.stringify(App.location));
             App.qiblaOffset = calculateQibla(App.location.lat, App.location.lng);
             const accuracy = Number.isFinite(pos.coords.accuracy) ? Math.round(pos.coords.accuracy) : null;
             setQiblaLocationStatus(accuracy ? `تم تحديث موقعك بدقة تقريبية ${accuracy} متر` : 'تم تحديث موقعك');
             updateQiblaInfo(compassHeading);
-            qiblaLocationRequest = null;
-            resolve(true);
-        }, err => {
-            setQiblaLocationStatus(err && err.code === err.PERMISSION_DENIED
-                ? 'لم يتم السماح بالموقع، والزاوية محسوبة على آخر موقع محفوظ'
+            return true;
+        } catch (err) {
+            const denied = isLocationPermissionDenied(err);
+            setQiblaLocationStatus(denied
+                ? 'صلاحية الموقع مرفوضة للموقع ده، والزاوية محسوبة على آخر موقع محفوظ'
                 : 'تعذر تحديث الموقع، والزاوية محسوبة على آخر موقع محفوظ');
             if (options.announce) {
-                showAppAlert(err && err.code === err.PERMISSION_DENIED
-                    ? 'يرجى السماح بالوصول للموقع عشان القبلة تتحسب على مكانك الحالي.'
-                    : 'تعذر تحديد موقعك الحالي. تأكد من تفعيل GPS وحاول تاني.');
+                showAppAlert(denied
+                    ? locationPermissionHelpText('عشان القبلة تتحسب على مكانك الحالي')
+                    : 'تعذر تحديد موقعك الحالي رغم محاولة GPS وموقع الشبكة. تأكد من تفعيل الموقع وجرّب قرب شباك أو في مكان مفتوح، وبعدين حاول تاني.');
             }
-            qiblaLocationRequest = null;
-            resolve(false);
-        }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 });
+            return false;
+        }
+    })();
+    qiblaLocationRequest = request;
+    request.finally(() => {
+        if (qiblaLocationRequest === request) qiblaLocationRequest = null;
     });
     return qiblaLocationRequest;
 }
@@ -7277,6 +7436,10 @@ function toggleLiveRadio(url, title, desc, btnEl) {
     radioAttachListeners(player);
 
     const sameStation = currentRadio && currentRadio.url === url;
+    if (!navigator.onLine && !(sameStation && radioWantPlaying)) {
+        showAppAlert('إذاعة القرآن المباشرة محتاجة إنترنت. المصحف والأذكار والتسبيح والقصص والمسابقات شغالة أوفلاين عادي.', { title: 'أنت أوفلاين' });
+        return;
+    }
     if (sameStation && radioWantPlaying) {
         // Intentional pause: stop reconnecting.
         radioWantPlaying = false;
@@ -7586,6 +7749,8 @@ function renderNearestMosques(filter = '') {
 function filterNearestMosques(value) { renderNearestMosques(value); }
 
 async function showNearestMosques() {
+    const existingBtn = document.getElementById('btn-nearest-mosques');
+    if (existingBtn && existingBtn.disabled) return;
     const btn = document.getElementById('btn-nearest-mosques') ||
         document.querySelector('button[onclick="showNearestMosques()"]');
     const panel = document.getElementById('nearest-mosques-panel');
@@ -7612,16 +7777,37 @@ async function showNearestMosques() {
     }
     let pos;
     try {
-        pos = await new Promise((resolve, reject) => navigator.geolocation.getCurrentPosition(
-            resolve, reject, { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 }));
+        watchLocationPermission();
+        const permissionState = await getLocationPermissionState();
+        if (permissionState === 'denied') {
+            const err = new Error('location permission denied');
+            err.code = 1;
+            throw err;
+        }
+        if (status) status.innerHTML = permissionState === 'prompt'
+            ? '<i class="fas fa-location-dot"></i> هيظهر طلب السماح بالموقع، اختار «السماح» عشان نرتب المساجد حسب قربها منك...'
+            : '<i class="fas fa-spinner fa-spin"></i> جاري تحديد موقعك وفهرسة أقرب المساجد...';
+        pos = await requestCurrentLocation();
     } catch (err) {
         restoreBtn();
-        if (status) status.textContent = 'تعذر تحديد موقعك. فعّل GPS واسمح بالموقع ثم حاول تاني.';
-        showAppAlert(err && err.code === err.PERMISSION_DENIED
-            ? 'يرجى إعطاء صلاحية الوصول للموقع للبحث عن أقرب المساجد.'
-            : 'تعذر تحديد موقعك. تأكد من تفعيل GPS وحاول تاني.');
+        if (isLocationPermissionDenied(err)) {
+            pendingNearestMosquesAfterPermission = true;
+            const help = locationPermissionHelpText();
+            if (status) status.textContent = 'صلاحية الموقع مرفوضة للموقع ده. فعّلها من إعدادات الموقع في كروم، وبعدين دوس «حاول تاني بعد التفعيل».';
+            showMosquesLocationHelp(true, help);
+            showAppAlert(help);
+        } else {
+            pendingNearestMosquesAfterPermission = false;
+            const help = 'الصلاحية مش هي المشكلة هنا: المتصفح ما قدرش يجيب موقعك لا بـGPS ولا بموقع الشبكة. فعّل «الموقع» في الهاتف، وجرّب قرب شباك أو في مكان مفتوح، وبعدين دوس «حاول تاني».';
+            if (status) status.textContent = 'تعذر تحديد موقعك دلوقتي. فعّل الموقع في الهاتف وجرّب قرب شباك، وبعدين حاول تاني.';
+            showMosquesLocationHelp(true, help);
+            showAppAlert('تعذر تحديد موقعك رغم محاولة GPS وموقع الشبكة.\n\n' + help);
+        }
         return;
     }
+    pendingNearestMosquesAfterPermission = false;
+    showMosquesLocationHelp(false);
+    if (status) status.innerHTML = '<i class="fas fa-spinner fa-spin"></i> تم تحديد موقعك، جاري فهرسة أقرب المساجد...';
     const lat = pos.coords.latitude, lng = pos.coords.longitude;
     nearestMosquesOrigin = { lat, lng };
     App.location = { lat, lng };
@@ -7844,6 +8030,26 @@ function showDailyAchievement() {
 
 // Auto Init
 setTimeout(initKhatma, 500);
+
+// --- Offline status: clear banner + what still works without internet ---
+function updateOfflineBanner() {
+    const banner = document.getElementById('offline-banner');
+    if (!banner) return;
+    banner.hidden = navigator.onLine;
+}
+function setupOfflineStatus() {
+    updateOfflineBanner();
+    window.addEventListener('offline', () => {
+        updateOfflineBanner();
+        showToast('أنت أوفلاين دلوقتي — المصحف والأذكار والتسبيح والقصص والمسابقات شغالة، والإذاعة والتلاوة محتاجة نت', 4500);
+    });
+    window.addEventListener('online', () => {
+        updateOfflineBanner();
+        showToast('رجع الإنترنت ✅', 2500);
+        if (typeof fetchPrayers === 'function' && App.location) fetchPrayers();
+    });
+}
+setupOfflineStatus();
 
 if ("serviceWorker" in navigator) {
     window.addEventListener('load', function () {
