@@ -3621,3 +3621,67 @@ html,body{overflow-x:clip}
   .custom-dhikr-form .custom-dhikr-input{padding-inline:11px}
   .custom-dhikr-form .custom-dhikr-add{padding-inline:8px}
 }
+
+/* ===== v50: tafseer offline, hifz, khatma plan ===== */
+.tafseer-offline-card{margin:0 0 14px;padding:14px;border:1px solid var(--card-border);border-radius:16px;background:var(--bg-card)}
+.tafseer-offline-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+.tafseer-offline-title{font-weight:800;color:var(--text-main)}
+.tafseer-offline-status{margin-top:4px;font-size:.86rem;color:var(--text-sec);line-height:1.6}
+.tafseer-offline-actions{display:flex;gap:8px;flex-wrap:wrap}
+.tafseer-offline-actions button{width:auto;padding:10px 14px;border-radius:12px;border:0;background:#047857;color:#fff;font-family:'Cairo';font-weight:800;cursor:pointer}
+.tafseer-offline-actions #tafseer-stop-btn{background:#B91C1C}
+.tafseer-offline-actions button:disabled{opacity:.55;cursor:not-allowed}
+.tafseer-offline-bar{height:9px;margin:12px 0 8px;border-radius:99px;background:rgba(0,0,0,.09);overflow:hidden}
+#tafseer-offline-fill{height:100%;width:0%;background:#047857;border-radius:99px;transition:width .3s}
+.tafseer-offline-hint{font-size:.8rem;color:var(--text-sec);line-height:1.7}
+
+.hifz-card{margin-bottom:24px}
+.hifz-title{margin:0 0 6px;color:var(--primary)}
+.hifz-sub{margin:0 0 12px;color:var(--text-sec);line-height:1.7;font-size:.92rem}
+.hifz-summary{padding:10px 12px;border-radius:12px;background:rgba(4,120,87,.07);color:var(--text-main);font-weight:700;font-size:.88rem;line-height:1.7;margin-bottom:14px}
+.hifz-controls{display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:10px}
+.hifz-controls label,.hifz-answer-box label{display:flex;flex-direction:column;gap:6px;font-size:.85rem;font-weight:700;color:var(--text-sec)}
+.hifz-controls select,.hifz-controls input,.hifz-answer-box textarea{width:100%;box-sizing:border-box;margin:0;padding:11px;border-radius:12px;border:1px solid var(--card-border);background:var(--bg-body);color:var(--text-main);font-family:'Cairo';font-size:1rem}
+.hifz-modes,.hifz-hide-levels,.hifz-actions,.hifz-nav{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.hifz-modes button,.hifz-hide-levels button,.hifz-actions button,.hifz-nav button{flex:1 1 140px;width:auto;padding:11px 10px;border-radius:12px;border:1px solid var(--card-border);background:transparent;color:var(--text-main);font-family:'Cairo';font-weight:800;cursor:pointer}
+.hifz-modes button.active,.hifz-hide-levels button.active{background:#047857;border-color:#047857;color:#fff}
+.hifz-ayah-box{margin-top:16px;padding:20px 16px;border:1.5px solid rgba(180,83,9,.35);border-radius:18px;background:linear-gradient(180deg,rgba(255,251,235,.75),transparent);text-align:center}
+.hifz-ayah-ref{font-weight:800;color:var(--primary);margin-bottom:12px}
+.hifz-ayah-text{font-family:'Amiri',serif;font-size:1.65rem;line-height:2.15;color:var(--text-main);cursor:pointer;min-height:72px}
+.hifz-ayah-text .hifz-hidden-word{color:transparent;border-bottom:2px dotted var(--text-sec);user-select:none}
+.hifz-ayah-meta{margin-top:10px;font-size:.82rem;color:var(--text-sec)}
+.hifz-answer-box{margin-top:16px}
+.hifz-answer-box textarea{font-family:'Amiri',serif;font-size:1.25rem;line-height:1.9;resize:vertical}
+.hifz-check-btn{width:100%;margin-top:10px;padding:13px;border:0;border-radius:12px;background:#047857;color:#fff;font-family:'Cairo';font-weight:800;font-size:1rem;cursor:pointer}
+.hifz-check-btn.listening{background:#B91C1C}
+.hifz-transcript{margin-top:10px;min-height:28px;color:var(--text-main);font-family:'Amiri',serif;font-size:1.2rem;line-height:1.9}
+.hifz-hint{margin-top:8px;font-size:.8rem;color:var(--text-sec);line-height:1.7}
+.hifz-result{margin-top:16px;padding:14px;border-radius:14px;border:1px solid var(--card-border);background:var(--bg-body);line-height:1.9;color:var(--text-main)}
+.hifz-score{font-size:1.25rem;font-weight:900}
+.hifz-word-ok{color:#047857;font-weight:700}
+.hifz-word-missed{color:#B91C1C;font-weight:700;text-decoration:underline dotted}
+.hifz-extra{color:#B45309}
+[data-theme="eye_night"] .hifz-ayah-box{background:rgba(232,220,195,.05)}
+[data-theme="eye_night"] .hifz-word-ok{color:#7FB069}
+[data-theme="eye_night"] .hifz-word-missed{color:#FCA5A5}
+@media(max-width:640px){.hifz-controls{grid-template-columns:1fr 1fr}.hifz-ayah-text{font-size:1.45rem}}
+
+.khatma-plan-box{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px;text-align:right}
+.khatma-field{display:flex;flex-direction:column;gap:6px;font-size:.85rem;font-weight:700;color:var(--text-sec)}
+.khatma-field select,.khatma-field input{width:100%;box-sizing:border-box;margin:0;padding:10px;border-radius:12px;border:1px solid var(--card-border);background:var(--bg-card);color:var(--text-main);font-family:'Cairo'}
+.khatma-page-set{display:flex;gap:6px}
+.khatma-page-set input{flex:1;min-width:0}
+.khatma-page-set button{width:auto;padding:10px 14px;border:0;border-radius:12px;background:#047857;color:#fff;font-family:'Cairo';font-weight:800;cursor:pointer}
+.khatma-overall{margin-top:14px;font-size:.9rem;font-weight:800;color:var(--text-main);line-height:1.7}
+.khatma-bar{height:9px;margin:6px 0 10px;border-radius:99px;background:rgba(0,0,0,.09);overflow:hidden}
+#khatma-overall-bar{height:100%;width:0%;background:#047857;border-radius:99px;transition:width .3s}
+.khatma-range{font-weight:800;color:var(--primary);line-height:1.7}
+.khatma-pace{margin-top:4px;font-size:.85rem;color:var(--text-sec);line-height:1.7}
+.khatma-last7{display:flex;gap:6px;justify-content:center;margin-top:12px;flex-wrap:wrap}
+.khatma-day-dot{min-width:38px;padding:6px 4px;border-radius:10px;border:1px solid var(--card-border);font-size:.72rem;color:var(--text-sec);text-align:center;line-height:1.5}
+.khatma-day-dot.done{background:#047857;border-color:#047857;color:#fff;font-weight:800}
+.khatma-day-dot.partial{background:rgba(4,120,87,.18);color:var(--text-main);font-weight:700}
+.khatma-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.khatma-actions button{flex:1 1 150px;width:auto;padding:11px 10px;border:0;border-radius:12px;background:#047857;color:#fff;font-family:'Cairo';font-weight:800;cursor:pointer}
+.khatma-actions .khatma-reset{background:transparent;border:1px solid var(--card-border);color:var(--text-sec)}
+@media(max-width:520px){.khatma-plan-box{grid-template-columns:1fr}}

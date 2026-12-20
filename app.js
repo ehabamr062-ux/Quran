@@ -346,7 +346,7 @@ const ensureHtml2Canvas = () => (typeof html2canvas !== 'undefined')
     ? Promise.resolve() : loadScriptOnce('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js', 'sha384-ZZ1pncU3bQe8y31yfZdMFdSpttDoPmOZg2wguVK9almUodir1PghgT0eY7Mrty8H');
 // Full mushaf data (1.38MB) loads only when reading/searching/juz is opened.
 const ensureQuranData = () => (typeof QURAN_DATA !== 'undefined')
-    ? Promise.resolve() : loadScriptOnce('quran_data.js?v=49');
+    ? Promise.resolve() : loadScriptOnce('quran_data.js?v=50');
 
 // --- ALADHAN API: prayer times, Hijri dates, occasions, imsakiya ---
 // One explicit calendar method everywhere (Umm al-Qura, UAQ) so the home
@@ -860,26 +860,20 @@ async function loadSurahText(num, scrollToAyah = null) {
 
         if (App.showTafseer) {
             let tafseerAyahs = null;
-            if (typeof QURAN_DATA !== 'undefined' && QURAN_DATA[num] && QURAN_DATA[num].tafseer) {
-                tafseerAyahs = QURAN_DATA[num].tafseer.map((txt, idx) => ({
-                    text: txt,
-                    numberInSurah: idx + 1
-                }));
-            } else {
-                const cachedTafseer = localStorage.getItem(`tafseer_${num}`);
-                if (cachedTafseer) {
-                    tafseerAyahs = JSON.parse(cachedTafseer);
-                } else {
+            try {
+                tafseerAyahs = await getTafseerSurah(num, () => {
                     if (quranAyahs.length > 0) box.innerHTML = `<div class="flex-center" style="height:200px"><div class="spinner"></div><p style="margin-right:10px">جاري تحميل التفسير...</p></div>`;
-                    const res = await fetch(`https://api.alquran.cloud/v1/surah/${num}/ar.muyassar`);
-                    const data = await res.json();
-                    tafseerAyahs = data.data.ayahs;
-                    try {
-                        localStorage.setItem(`tafseer_${num}`, JSON.stringify(tafseerAyahs));
-                    } catch (e) { console.warn("Storage full, skipping tafseer cache"); }
-                }
+                });
+            } catch (e) {
+                // Tafseer failing (offline, not downloaded yet) must never
+                // hide the mushaf itself: show the surah and explain.
+                renderSurah(quranAyahs, num, null, scrollToAyah);
+                showToast('التفسير مش محفوظ أوفلاين للسورة دي لسه. نزّل التفسير كاملاً من فوق وانت متصل، وبعدها يشتغل من غير نت.', 5000);
+                refreshTafseerOfflineStatus();
+                return;
             }
             renderSurah(quranAyahs, num, tafseerAyahs, scrollToAyah);
+            prefetchNeighbourTafseer(num);
         } else {
             renderSurah(quranAyahs, num, null, scrollToAyah);
         }
@@ -1397,7 +1391,7 @@ function initApp() {
 
 // --- NAVIGATION ---
 function navTo(id, pushHistory = true) {
-    const allowedPages = ['home','read','listen','azkar','dhikr','stories','qibla','names','hadith','juz','imsakiya','calendar','quiz','ramadan_duas','radio','greeting','settings'];
+    const allowedPages = ['home','read','listen','azkar','dhikr','stories','qibla','names','hadith','juz','imsakiya','calendar','quiz','ramadan_duas','radio','greeting','settings','hifz'];
     if (!allowedPages.includes(id)) id = 'home';
     window.scrollTo(0, 0);
     localStorage.setItem('last_active_page', id);
@@ -1410,9 +1404,12 @@ function navTo(id, pushHistory = true) {
     if (id === 'calendar') initHijriCalendar();
     if (id === 'dhikr') loadDhikrStats();
     if (id === 'greeting') initGreetingCard();
+    if (id === 'hifz') initHifz();
+    if (id !== 'hifz' && typeof stopHifzAudio === 'function') stopHifzAudio();
+    if (id === 'read' && typeof refreshTafseerOfflineStatus === 'function') refreshTafseerOfflineStatus();
     if (id === 'qibla') { updateQiblaInfo(compassHeading); refreshQiblaLocation(); }
     document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('active'));
-    const idx = ['home', 'read', 'azkar', 'dhikr', 'qibla', 'settings'].indexOf(id === 'hadith' || id === 'names' || id === 'listen' || id === 'calendar' || id === 'stories' || id === 'quiz' || id === 'juz' || id === 'imsakiya' || id === 'ramadan_duas' ? 'home' : id);
+    const idx = ['home', 'read', 'azkar', 'dhikr', 'qibla', 'settings'].indexOf(id === 'hadith' || id === 'names' || id === 'listen' || id === 'calendar' || id === 'stories' || id === 'quiz' || id === 'juz' || id === 'imsakiya' || id === 'ramadan_duas' || id === 'hifz' || id === 'radio' || id === 'greeting' ? 'home' : id);
     if (idx > -1) document.querySelectorAll('.nav-item')[idx].classList.add('active');
 
     const backBtn = document.getElementById('back-btn');
@@ -5287,10 +5284,16 @@ async function showAyahTafseer(surahNum, ayahNum) {
 
         const tafseerKey = `tafseer_ayah_${surahNum}_${ayahNum}`;
         let data = null;
-        const cachedTafseer = localStorage.getItem(tafseerKey);
+        // Whole-surah tafseer already on the device (downloaded offline
+        // pack or a previous open) answers this ayah with no network.
+        const surahTafseer = readCachedTafseerSurah(surahNum);
+        if (surahTafseer && surahTafseer[ayahNum - 1] && surahTafseer[ayahNum - 1].text) {
+            data = { data: { text: surahTafseer[ayahNum - 1].text } };
+        }
+        const cachedTafseer = !data && localStorage.getItem(tafseerKey);
         if (cachedTafseer) {
             data = JSON.parse(cachedTafseer);
-        } else {
+        } else if (!data) {
             const res = await fetch(`https://api.alquran.cloud/v1/ayah/${surahNum}:${ayahNum}/ar.muyassar`);
             data = await res.json();
             try { localStorage.setItem(tafseerKey, JSON.stringify(data)); }
@@ -5714,7 +5717,8 @@ const BACKUP_ALLOWED_KEYS = new Set([
     'custom_adhan_data', 'custom_adhan_name', 'custom_azkar', 'custom_dhikr',
     'daily_verse_notification_enabled', 'daily_verse_notification_time',
     'daily_dhikr', 'daily_dhikr_date', 'design_v8', 'dhikr_v2', 'font_size',
-    'hijri_adj', 'khatma_mode_advanced', 'khatma_today_checks', 'last_active_page',
+    'hijri_adj', 'khatma_mode_advanced', 'khatma_today_checks', 'khatma_plan_v2',
+    'hifz_state', 'hifz_progress', 'tafseer_offline_progress', 'last_active_page',
     'last_backup_at', 'last_reached_level', 'playback_speed', 'prayer_method',
     'manual_city', 'prayer_alert_settings', 'prayer_school', 'pre_notify', 'quran_font_size', 'repeat_surah',
     'sound_enabled', 'theme', 'total_dhikr', 'total_dhikr_count',
@@ -8861,35 +8865,726 @@ async function showNearestMosques() {
     }
 }
 
-// --- KHATMA PLANNER ---
-let currentKhatmaCount = 1;
+// --- TAFSEER OFFLINE PACK ---
+// The muyassar tafseer can be downloaded for all 114 surahs in one go.
+// Responses live in the permanent tafseer Cache Storage (service worker,
+// cache-first), so they survive app updates and work fully offline.
+// localStorage only keeps a small progress record plus whatever surahs
+// fit; it is never the only copy we rely on.
+const TAFSEER_CACHE_NAME = 'al-noor-tafseer-v1';
+let tafseerDownloading = false;
+let tafseerStopRequested = false;
+let tafseerStatusToken = 0;
 
+function tafseerSurahUrl(num) {
+    return `https://api.alquran.cloud/v1/surah/${num}/ar.muyassar`;
+}
+function validTafseerAyahs(num, ayahs) {
+    const expected = surahMeta[num - 1] ? surahMeta[num - 1].a : 0;
+    return Array.isArray(ayahs) && ayahs.length === expected
+        && ayahs.every(a => a && typeof a.text === 'string' && a.text.trim().length > 0);
+}
+function readCachedTafseerSurah(num) {
+    if (typeof QURAN_DATA !== 'undefined' && QURAN_DATA[num] && QURAN_DATA[num].tafseer) {
+        const ayahs = QURAN_DATA[num].tafseer.map((txt, idx) => ({ text: txt, numberInSurah: idx + 1 }));
+        if (validTafseerAyahs(num, ayahs)) return ayahs;
+    }
+    try {
+        const raw = localStorage.getItem(`tafseer_${num}`);
+        if (!raw) return null;
+        const ayahs = JSON.parse(raw);
+        return validTafseerAyahs(num, ayahs) ? ayahs : null;
+    } catch (e) { return null; }
+}
+function getTafseerProgress() {
+    try {
+        const saved = JSON.parse(localStorage.getItem('tafseer_offline_progress') || '{}');
+        return { done: Array.isArray(saved.done) ? saved.done.filter(n => n >= 1 && n <= 114) : [] };
+    } catch (e) { return { done: [] }; }
+}
+function markTafseerDownloaded(num) {
+    const progress = getTafseerProgress();
+    if (!progress.done.includes(num)) progress.done.push(num);
+    try {
+        localStorage.setItem('tafseer_offline_progress', JSON.stringify({ done: progress.done, updatedAt: new Date().toISOString() }));
+    } catch (e) { /* progress record is best-effort */ }
+}
+async function getTafseerSurah(num, onLoading) {
+    const cached = readCachedTafseerSurah(num);
+    if (cached) return cached;
+    if (onLoading) onLoading();
+    const res = await fetch(tafseerSurahUrl(num));
+    if (!res.ok) throw new Error('tafseer http ' + res.status);
+    const data = await res.json();
+    const ayahs = data && data.data ? data.data.ayahs : null;
+    if (!validTafseerAyahs(num, ayahs)) throw new Error('tafseer invalid');
+    try { localStorage.setItem(`tafseer_${num}`, JSON.stringify(ayahs)); }
+    catch (e) { /* Cache Storage (service worker) is the main store */ }
+    markTafseerDownloaded(num);
+    return ayahs;
+}
+async function tafseerOfflineSet() {
+    const done = new Set();
+    for (let num = 1; num <= 114; num++) {
+        const raw = localStorage.getItem(`tafseer_${num}`);
+        if (raw && raw.length > 50 && raw.trimStart().startsWith('[')) done.add(num);
+    }
+    if (typeof caches !== 'undefined') {
+        try {
+            const cache = await caches.open(TAFSEER_CACHE_NAME);
+            const matches = await Promise.all(
+                Array.from({ length: 114 }, (_, i) => cache.match(tafseerSurahUrl(i + 1)))
+            );
+            matches.forEach((m, i) => { if (m) done.add(i + 1); });
+        } catch (e) { /* cache inspection is best-effort */ }
+    }
+    return done;
+}
+function renderTafseerOfflineStatus(count) {
+    const status = document.getElementById('tafseer-offline-status');
+    const fill = document.getElementById('tafseer-offline-fill');
+    const btn = document.getElementById('tafseer-download-btn');
+    if (fill) fill.style.width = Math.round(count / 114 * 100) + '%';
+    if (status) {
+        status.textContent = count >= 114
+            ? '✓ التفسير كامل محفوظ على جهازك (114 سورة) ويشتغل من غير نت.'
+            : count > 0
+                ? `محفوظ على جهازك تفسير ${count.toLocaleString('ar-EG')} من 114 سورة. كمّل التنزيل وانت متصل عشان يبقى كامل أوفلاين.`
+                : 'لسه ما نزلتش التفسير. نزّله مرة واحدة ويشتغل بعدها من غير نت.';
+    }
+    if (btn && !tafseerDownloading) {
+        btn.disabled = count >= 114;
+        btn.textContent = count >= 114 ? '✓ التفسير كامل' : count > 0 ? 'كمّل تنزيل التفسير' : 'نزّل التفسير كاملاً';
+    }
+}
+async function refreshTafseerOfflineStatus() {
+    const token = ++tafseerStatusToken;
+    try {
+        const done = await tafseerOfflineSet();
+        if (token === tafseerStatusToken && !tafseerDownloading) renderTafseerOfflineStatus(done.size);
+        return done;
+    } catch (e) { return new Set(); }
+}
+function stopTafseerDownload() {
+    tafseerStopRequested = true;
+    const stopBtn = document.getElementById('tafseer-stop-btn');
+    if (stopBtn) stopBtn.disabled = true;
+}
+async function downloadTafseerOffline() {
+    if (tafseerDownloading) return;
+    if (!navigator.onLine) {
+        showToast('تنزيل التفسير محتاج إنترنت. اتصل الأول وبعدين دوس تنزيل.', 4500);
+        return;
+    }
+    tafseerDownloading = true;
+    tafseerStopRequested = false;
+    const btn = document.getElementById('tafseer-download-btn');
+    const stopBtn = document.getElementById('tafseer-stop-btn');
+    if (btn) btn.disabled = true;
+    if (stopBtn) { stopBtn.style.display = ''; stopBtn.disabled = false; }
+    try {
+        let done = await tafseerOfflineSet();
+        renderTafseerOfflineStatus(done.size);
+        let queue = [];
+        for (let num = 1; num <= 114; num++) if (!done.has(num)) queue.push(num);
+        const failed = [];
+        const worker = async () => {
+            while (queue.length && !tafseerStopRequested) {
+                const num = queue.shift();
+                try {
+                    await getTafseerSurah(num);
+                    done.add(num);
+                } catch (e) { failed.push(num); }
+                renderTafseerOfflineStatus(done.size);
+                if (btn) btn.textContent = `جاري التنزيل… ${done.size.toLocaleString('ar-EG')} من 114`;
+            }
+        };
+        await Promise.all([worker(), worker(), worker()]);
+        // One quiet retry for whatever hiccuped, unless the user stopped.
+        if (failed.length && !tafseerStopRequested && navigator.onLine) {
+            queue = failed.splice(0);
+            await Promise.all([worker(), worker()]);
+        }
+        done = await tafseerOfflineSet();
+        renderTafseerOfflineStatus(done.size);
+        if (tafseerStopRequested) {
+            showToast(`وقفت التنزيل. محفوظ ${done.size.toLocaleString('ar-EG')} من 114 سورة، وتقدر تكمّل بعدين من مكان ما وقفت.`, 5000);
+        } else if (done.size >= 114) {
+            showToast('✓ التفسير كامل بقى محفوظ أوفلاين (114 سورة)', 4500);
+        } else {
+            showToast(`اتحفظ ${done.size.toLocaleString('ar-EG')} من 114 سورة. الباقي ما نزلش، جرّب تكمّل وانت متصل بنت ثابت.`, 5500);
+        }
+    } finally {
+        tafseerDownloading = false;
+        if (btn) btn.disabled = false;
+        if (stopBtn) stopBtn.style.display = 'none';
+        refreshTafseerOfflineStatus();
+    }
+}
+function prefetchNeighbourTafseer(num) {
+    // Opening one surah's tafseer quietly saves its neighbours too, so the
+    // offline pack grows around wherever the user actually reads.
+    if (!navigator.onLine || tafseerDownloading) return;
+    setTimeout(async () => {
+        for (const n of [num - 1, num + 1]) {
+            if (n < 1 || n > 114 || readCachedTafseerSurah(n)) continue;
+            try { await getTafseerSurah(n); } catch (e) { /* best-effort */ }
+        }
+        refreshTafseerOfflineStatus();
+    }, 1500);
+}
+
+// --- HIFZ: MEMORIZATION & RECITATION (حفظ وتسميع) ---
+let hifzState = { surah: 112, from: 1, to: 4, idx: 0, mode: 'hide', hideLevel: 1, repeat: 3, revealed: false };
+let hifzAudio = null;
+let hifzAudioLeft = 0;
+let hifzRecognition = null;
+let hifzListening = false;
+
+function loadHifzState() {
+    try {
+        const saved = JSON.parse(localStorage.getItem('hifz_state') || 'null');
+        if (saved && typeof saved === 'object') hifzState = { ...hifzState, ...saved, revealed: false };
+    } catch (e) { /* keep defaults */ }
+    clampHifzState();
+}
+function clampHifzState() {
+    hifzState.surah = Math.min(114, Math.max(1, parseInt(hifzState.surah) || 112));
+    const count = surahMeta[hifzState.surah - 1].a;
+    hifzState.from = Math.min(count, Math.max(1, parseInt(hifzState.from) || 1));
+    hifzState.to = Math.min(count, Math.max(hifzState.from, parseInt(hifzState.to) || hifzState.from));
+    if (hifzState.to - hifzState.from > 49) hifzState.to = hifzState.from + 49;
+    hifzState.idx = Math.min(hifzState.to - hifzState.from, Math.max(0, parseInt(hifzState.idx) || 0));
+    if (!['hide', 'write', 'voice'].includes(hifzState.mode)) hifzState.mode = 'hide';
+    if (![0, 1, 2].includes(hifzState.hideLevel)) hifzState.hideLevel = 1;
+    if (![1, 3, 5, 10].includes(hifzState.repeat)) hifzState.repeat = 3;
+}
+function saveHifzState() {
+    try { localStorage.setItem('hifz_state', JSON.stringify({ ...hifzState, revealed: false })); } catch (e) { /* best-effort */ }
+}
+function loadHifzProgress() {
+    try {
+        const saved = JSON.parse(localStorage.getItem('hifz_progress') || 'null');
+        if (saved && typeof saved === 'object') return { ayahs: saved.ayahs || {}, lastAt: saved.lastAt || null };
+    } catch (e) { /* fresh progress */ }
+    return { ayahs: {}, lastAt: null };
+}
+function saveHifzProgress(progress) {
+    progress.lastAt = new Date().toISOString();
+    try { localStorage.setItem('hifz_progress', JSON.stringify(progress)); } catch (e) { /* best-effort */ }
+}
+function hifzCurrentAyah() { return hifzState.from + hifzState.idx; }
+function hifzAyahText(surah, ayah) {
+    if (typeof QURAN_DATA === 'undefined' || !QURAN_DATA[surah]) return '';
+    let text = QURAN_DATA[surah].ayahs[ayah - 1] || '';
+    if (ayah === 1 && surah !== 1 && surah !== 9) text = removeBasmala(text);
+    return text.trim();
+}
+function globalAyahNumber(surah, ayah) {
+    let total = ayah;
+    for (let i = 0; i < surah - 1; i++) total += surahMeta[i].a;
+    return total;
+}
+async function initHifz() {
+    loadHifzState();
+    const select = document.getElementById('hifz-surah');
+    if (select && !select.options.length) {
+        surahNames.forEach((name, i) => {
+            const opt = document.createElement('option');
+            opt.value = i + 1;
+            opt.textContent = `${(i + 1).toLocaleString('ar-EG')}. سورة ${name}`;
+            select.appendChild(opt);
+        });
+    }
+    try { await ensureQuranData(); } catch (e) { /* text box explains below */ }
+    renderHifz();
+}
+function renderHifz() {
+    clampHifzState();
+    const { surah, mode, hideLevel, revealed } = hifzState;
+    const ayah = hifzCurrentAyah();
+    const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+    setVal('hifz-surah', surah);
+    setVal('hifz-from', hifzState.from);
+    setVal('hifz-to', hifzState.to);
+    setVal('hifz-repeat', hifzState.repeat);
+    ['hide', 'write', 'voice'].forEach(m => {
+        const b = document.getElementById('hifz-mode-' + m);
+        if (b) b.classList.toggle('active', mode === m);
+    });
+    [0, 1, 2].forEach(l => {
+        const b = document.getElementById('hifz-level-' + l);
+        if (b) b.classList.toggle('active', hideLevel === l);
+    });
+    const levels = document.getElementById('hifz-hide-levels');
+    if (levels) levels.style.display = mode === 'hide' ? 'flex' : 'none';
+    const writeBox = document.getElementById('hifz-write-box');
+    if (writeBox) writeBox.style.display = mode === 'write' ? 'block' : 'none';
+    const voiceBox = document.getElementById('hifz-voice-box');
+    if (voiceBox) voiceBox.style.display = mode === 'voice' ? 'block' : 'none';
+
+    const ref = document.getElementById('hifz-ayah-ref');
+    if (ref) ref.textContent = `سورة ${surahNames[surah - 1]} — آية ${ayah.toLocaleString('ar-EG')}`;
+    const textEl = document.getElementById('hifz-ayah-text');
+    const text = hifzAyahText(surah, ayah);
+    if (textEl) {
+        if (!text) {
+            textEl.textContent = 'النص لسه بيتحمل… افتح التطبيق مرة وانت متصل عشان المصحف يتحفظ أوفلاين.';
+        } else if (revealed || (mode === 'hide' && hideLevel === 0)) {
+            textEl.textContent = text;
+        } else if (mode === 'hide' && hideLevel === 1) {
+            const words = text.split(/\s+/).filter(Boolean);
+            textEl.innerHTML = words.map((w, i) => i === 0
+                ? escapeHtml(w)
+                : `<span class="hifz-hidden-word">${escapeHtml('•'.repeat(Math.min(8, Math.max(3, w.length))))}</span>`).join(' ');
+        } else {
+            textEl.textContent = mode === 'hide' ? '🙈 سمّع من حفظك، ودوس هنا عشان تشوف النص' : '🙈 النص مخفي عشان تسمّع من حفظك';
+        }
+    }
+    const progress = loadHifzProgress();
+    const entry = progress.ayahs[`${surah}:${ayah}`];
+    const meta = document.getElementById('hifz-ayah-meta');
+    if (meta) {
+        const bits = [`آية ${(hifzState.idx + 1).toLocaleString('ar-EG')} من ${(hifzState.to - hifzState.from + 1).toLocaleString('ar-EG')} في الجلسة`];
+        if (typeof pageOfAyah === 'function') bits.push(`صفحة ${pageOfAyah(surah, ayah).toLocaleString('ar-EG')}`);
+        if (entry && entry.best != null) bits.push(`أفضل درجة: ${entry.best.toLocaleString('ar-EG')}%`);
+        if (entry && entry.memorized) bits.push('✓ محفوظة');
+        meta.textContent = bits.join(' • ');
+    }
+    const summary = document.getElementById('hifz-summary');
+    if (summary) {
+        const entries = Object.values(progress.ayahs);
+        const memorized = entries.filter(e => e.memorized).length;
+        const scored = entries.filter(e => e.best != null);
+        const avg = scored.length ? Math.round(scored.reduce((a, e) => a + e.best, 0) / scored.length) : null;
+        summary.textContent = memorized || scored.length
+            ? `حفظت ${memorized.toLocaleString('ar-EG')} آية${avg != null ? ` • متوسط أفضل درجاتك ${avg.toLocaleString('ar-EG')}%` : ''} • كمّل من مكان ما وقفت، جلستك محفوظة.`
+            : 'لسه ما بدأتش حفظ. اختر سورة قصيرة وابدأ بآية واحدة، ودرجتك وحفظك هيتحفظوا على جهازك.';
+    }
+}
+function hifzSurahChanged() {
+    const select = document.getElementById('hifz-surah');
+    hifzState.surah = parseInt(select.value) || 112;
+    hifzState.from = 1;
+    hifzState.to = Math.min(5, surahMeta[hifzState.surah - 1].a);
+    hifzState.idx = 0;
+    hifzState.revealed = false;
+    clearHifzAnswer();
+    saveHifzState(); renderHifz();
+}
+function hifzRangeChanged() {
+    hifzState.from = parseInt(document.getElementById('hifz-from').value) || 1;
+    hifzState.to = parseInt(document.getElementById('hifz-to').value) || hifzState.from;
+    hifzState.idx = 0;
+    hifzState.revealed = false;
+    clearHifzAnswer();
+    saveHifzState(); renderHifz();
+}
+function hifzRepeatChanged() {
+    hifzState.repeat = parseInt(document.getElementById('hifz-repeat').value) || 3;
+    saveHifzState();
+}
+function setHifzMode(mode) {
+    hifzState.mode = mode;
+    hifzState.revealed = false;
+    clearHifzAnswer();
+    saveHifzState(); renderHifz();
+}
+function setHifzHideLevel(level) {
+    hifzState.hideLevel = level;
+    hifzState.revealed = false;
+    saveHifzState(); renderHifz();
+}
+function toggleHifzReveal() {
+    hifzState.revealed = !hifzState.revealed;
+    renderHifz();
+}
+function clearHifzAnswer() {
+    const answer = document.getElementById('hifz-answer');
+    if (answer) answer.value = '';
+    const transcript = document.getElementById('hifz-voice-transcript');
+    if (transcript) transcript.textContent = '';
+    const result = document.getElementById('hifz-result');
+    if (result) { result.style.display = 'none'; result.innerHTML = ''; }
+}
+function moveHifzAyah(dir) {
+    stopHifzAudio();
+    const next = hifzState.idx + dir;
+    if (next < 0 || next > hifzState.to - hifzState.from) {
+        showToast(dir > 0 ? 'دي آخر آية في الجلسة. وسّع المدى أو اختر سورة تانية.' : 'دي أول آية في الجلسة.', 3500);
+        return;
+    }
+    hifzState.idx = next;
+    hifzState.revealed = false;
+    clearHifzAnswer();
+    saveHifzState(); renderHifz();
+}
+function stopHifzAudio() {
+    hifzAudioLeft = 0;
+    if (hifzAudio) { try { hifzAudio.pause(); } catch (e) { /* already stopped */ } hifzAudio = null; }
+    const btn = document.getElementById('hifz-listen-btn');
+    if (btn) btn.textContent = '🔊 اسمع وكرر';
+}
+function playHifzAyah() {
+    if (hifzAudio) { stopHifzAudio(); return; }
+    const surah = hifzState.surah;
+    const ayah = hifzCurrentAyah();
+    const btn = document.getElementById('hifz-listen-btn');
+    hifzAudioLeft = hifzState.repeat;
+    const playOnce = () => {
+        if (hifzAudioLeft <= 0) { stopHifzAudio(); return; }
+        if (btn) btn.textContent = `⏸️ بيكرر… باقي ${hifzAudioLeft.toLocaleString('ar-EG')} (دوس للإيقاف)`;
+        hifzAudio = new Audio(`https://cdn.islamic.network/quran/audio/128/ar.alafasy/${globalAyahNumber(surah, ayah)}.mp3`);
+        hifzAudio.onended = () => { hifzAudioLeft--; hifzAudio = null; playOnce(); };
+        hifzAudio.onerror = () => {
+            stopHifzAudio();
+            showToast('تعذر تشغيل صوت الآية. الاستماع محتاج إنترنت، جرّب تاني وانت متصل.', 4500);
+        };
+        hifzAudio.play().catch(() => {
+            stopHifzAudio();
+            showToast('تعذر تشغيل صوت الآية. الاستماع محتاج إنترنت، جرّب تاني وانت متصل.', 4500);
+        });
+    };
+    playOnce();
+}
+function markHifzMemorized() {
+    const progress = loadHifzProgress();
+    const key = `${hifzState.surah}:${hifzCurrentAyah()}`;
+    const entry = progress.ayahs[key] || {};
+    entry.memorized = true;
+    entry.reviews = (entry.reviews || 0) + 1;
+    entry.at = new Date().toISOString();
+    progress.ayahs[key] = entry;
+    saveHifzProgress(progress);
+    showToast('✓ اتعلمت كمحفوظة، ربنا يثبتها في صدرك', 3000);
+    if (hifzState.idx < hifzState.to - hifzState.from) moveHifzAyah(1);
+    else renderHifz();
+}
+// Word-level scoring: normalized comparison (hamzas/diacritics ignored),
+// longest-common-subsequence alignment so one slipped word does not zero
+// the whole ayah. Pure function, also exercised by the test simulation.
+function scoreHifzText(targetText, answerText) {
+    const normWordsOf = t => normalizeTextAlt(t).split(' ').filter(Boolean);
+    const target = normWordsOf(targetText);
+    let answer = normWordsOf(answerText);
+    const basmala = ['بسم', 'الله', 'الرحمن', 'الرحيم'];
+    if (answer.slice(0, 4).join(' ') === basmala.join(' ') && target.slice(0, 4).join(' ') !== basmala.join(' ')) {
+        answer = answer.slice(4);
+    }
+    const n = target.length, m = answer.length;
+    const dp = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(0));
+    for (let i = n - 1; i >= 0; i--) {
+        for (let j = m - 1; j >= 0; j--) {
+            dp[i][j] = target[i] === answer[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+        }
+    }
+    const matchedTarget = new Set();
+    const matchedAnswer = new Set();
+    let i = 0, j = 0;
+    while (i < n && j < m) {
+        if (target[i] === answer[j]) { matchedTarget.add(i); matchedAnswer.add(j); i++; j++; }
+        else if (dp[i + 1][j] >= dp[i][j + 1]) i++;
+        else j++;
+    }
+    const matched = matchedTarget.size;
+    const score = n && m ? Math.round(matched / Math.max(n, m) * 100) : 0;
+    return {
+        score, matched, targetWords: target, answerWords: answer,
+        matchedTarget, extraWords: answer.filter((_, idx) => !matchedAnswer.has(idx))
+    };
+}
+function checkHifzAnswer(answerOverride) {
+    const surah = hifzState.surah;
+    const ayah = hifzCurrentAyah();
+    const target = hifzAyahText(surah, ayah);
+    const answer = answerOverride != null
+        ? answerOverride
+        : (document.getElementById('hifz-answer') || {}).value || '';
+    if (!target) { showToast('نص الآية لسه ما اتحملش، جرّب تاني بعد ثواني.', 3500); return null; }
+    if (!String(answer).trim()) { showToast('اكتب أو سمّع الآية الأول وبعدين صحّح.', 3500); return null; }
+    const result = scoreHifzText(target, answer);
+    const progress = loadHifzProgress();
+    const key = `${surah}:${ayah}`;
+    const entry = progress.ayahs[key] || {};
+    entry.best = Math.max(entry.best || 0, result.score);
+    entry.attempts = (entry.attempts || 0) + 1;
+    entry.at = new Date().toISOString();
+    if (result.score >= 90) entry.memorized = true;
+    progress.ayahs[key] = entry;
+    saveHifzProgress(progress);
+
+    const originalWords = target.split(/\s+/).filter(w => normalizeTextAlt(w));
+    const colored = originalWords.map((w, idx) =>
+        `<span class="${result.matchedTarget.has(idx) ? 'hifz-word-ok' : 'hifz-word-missed'}">${escapeHtml(w)}</span>`).join(' ');
+    const verdict = result.score >= 90 ? 'ممتاز، الآية ثابتة ✓'
+        : result.score >= 75 ? 'جيد جداً، راجع الكلمات اللي تحتها خط'
+        : result.score >= 50 ? 'محتاج مراجعة، اسمعها وكررها وبعدين سمّع تاني'
+        : 'راجع الآية كويس الأول، وبعدين اخفيها وسمّع';
+    const box = document.getElementById('hifz-result');
+    if (box) {
+        box.style.display = 'block';
+        box.innerHTML = `<div class="hifz-score">درجتك: ${result.score.toLocaleString('ar-EG')}% — ${verdict}</div>`
+            + `<div style="font-family:'Amiri',serif;font-size:1.35rem;line-height:2.1;margin-top:8px;">${colored}</div>`
+            + (result.extraWords.length
+                ? `<div class="hifz-extra">كلمات زيادة قلتها ومش في الآية: ${escapeHtml(result.extraWords.join('، '))}</div>` : '')
+            + `<div style="font-size:.85rem;color:var(--text-sec);">الأخضر صح، واللي تحته خط ناقص أو مختلف. أفضل درجة لك في الآية دي: ${entry.best.toLocaleString('ar-EG')}%</div>`;
+    }
+    renderHifz();
+    // renderHifz does not touch the result box, but re-show it after render.
+    if (box) box.style.display = 'block';
+    return result;
+}
+function startHifzVoice() {
+    const SpeechRecognitionCtor = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRecognitionCtor) {
+        showToast('التسميع بالصوت مش مدعوم في متصفحك، جرّب كروم أو سمّع بالكتابة', 4500);
+        return;
+    }
+    if (hifzListening && hifzRecognition) { hifzRecognition.stop(); return; }
+    const btn = document.getElementById('hifz-voice-btn');
+    const transcriptEl = document.getElementById('hifz-voice-transcript');
+    const recognition = new SpeechRecognitionCtor();
+    hifzRecognition = recognition;
+    recognition.lang = 'ar-SA';
+    recognition.interimResults = true;
+    recognition.continuous = false;
+    recognition.maxAlternatives = 1;
+    recognition.onstart = () => {
+        hifzListening = true;
+        if (btn) { btn.classList.add('listening'); btn.textContent = '🔴 بيسمعك… سمّع الآية (دوس للإيقاف)'; }
+        if (transcriptEl) transcriptEl.textContent = '';
+    };
+    recognition.onresult = (event) => {
+        let transcript = '';
+        let isFinal = false;
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+            transcript += event.results[i][0].transcript;
+            if (event.results[i].isFinal) isFinal = true;
+        }
+        transcript = transcript.trim();
+        if (transcriptEl) transcriptEl.textContent = transcript;
+        if (isFinal && transcript) checkHifzAnswer(transcript);
+    };
+    recognition.onerror = (event) => {
+        if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
+            showToast('لازم تسمح باستخدام الميكروفون من إعدادات المتصفح عشان التسميع بالصوت يشتغل', 4500);
+        } else if (event.error === 'no-speech') {
+            showToast('ما سمعتش حاجة، دوس الميكروفون وسمّع تاني', 3500);
+        } else if (event.error === 'network') {
+            showToast('التسميع بالصوت محتاج اتصال بالإنترنت', 3500);
+        } else if (event.error !== 'aborted') {
+            showToast('حصلت مشكلة في التسميع بالصوت، جرّب تاني أو سمّع بالكتابة', 4000);
+        }
+    };
+    recognition.onend = () => {
+        hifzListening = false;
+        if (btn) { btn.classList.remove('listening'); btn.textContent = '🎙️ دوس وسمّع بصوتك'; }
+    };
+    try { recognition.start(); }
+    catch (e) { showToast('حصلت مشكلة في تشغيل الميكروفون، جرّب تاني', 3500); }
+}
+
+// --- KHATMA PLANNER ---
+// A real plan, not just a daily number: duration, start date, exact page
+// position in the 604-page mushaf, catch-up target when behind, streak
+// and last-7-days history. Prayer check-offs advance the position, and
+// unchecking takes those pages back, so the two never disagree.
+let currentKhatmaCount = 1;
+const KHATMA_PRAYERS = ['الفجر', 'الظهر', 'العصر', 'المغرب', 'العشاء'];
+const KHATMA_DURATIONS = [7, 10, 15, 30, 60, 90];
+
+function defaultKhatmaPlan() {
+    return {
+        count: currentKhatmaCount || 1,
+        durationDays: 30,
+        startDate: localDateKey(new Date()),
+        totalDonePages: 0,
+        history: {}
+    };
+}
+function loadKhatmaPlan() {
+    let plan = null;
+    try { plan = JSON.parse(localStorage.getItem('khatma_plan_v2') || 'null'); } catch (e) { plan = null; }
+    if (!plan || typeof plan !== 'object') {
+        plan = defaultKhatmaPlan();
+        // Migrate today's old check-offs so upgrading mid-day loses nothing.
+        try {
+            const legacy = JSON.parse(localStorage.getItem('khatma_today_checks') || 'null');
+            const today = localDateKey(new Date());
+            if (legacy && legacy.date === today && Array.isArray(legacy.done) && legacy.done.length) {
+                const perPrayer = 4 * plan.count;
+                plan.history[today] = { checks: legacy.done.filter(i => i >= 0 && i < 5), donePages: legacy.done.length * perPrayer, target: 20 * plan.count };
+                plan.totalDonePages = plan.history[today].donePages;
+            }
+        } catch (e) { /* legacy migration is best-effort */ }
+        saveKhatmaPlan(plan);
+        return plan;
+    }
+    plan.count = Math.min(10, Math.max(1, parseInt(plan.count) || 1));
+    plan.durationDays = KHATMA_DURATIONS.includes(parseInt(plan.durationDays)) ? parseInt(plan.durationDays) : 30;
+    if (!parseLocalDateKey(plan.startDate)) plan.startDate = localDateKey(new Date());
+    plan.totalDonePages = Math.min(604 * plan.count, Math.max(0, parseInt(plan.totalDonePages) || 0));
+    if (!plan.history || typeof plan.history !== 'object') plan.history = {};
+    return plan;
+}
+function saveKhatmaPlan(plan) {
+    try { localStorage.setItem('khatma_plan_v2', JSON.stringify(plan)); } catch (e) { /* best-effort */ }
+    localStorage.setItem('khatma_mode_advanced', plan.count);
+}
+function khatmaTotalPages(plan) { return 604 * plan.count; }
+function khatmaElapsedDays(plan, date = new Date()) {
+    const start = parseLocalDateKey(plan.startDate) || startOfLocalDay(date);
+    return Math.max(0, Math.round((startOfLocalDay(date) - start) / 86400000));
+}
+function khatmaTodayEntry(plan) {
+    const today = localDateKey(new Date());
+    let entry = plan.history[today];
+    if (!entry || typeof entry !== 'object') entry = { checks: [], donePages: 0, target: null };
+    entry.checks = Array.isArray(entry.checks) ? entry.checks.filter(i => i >= 0 && i < 5) : [];
+    entry.donePages = Math.max(0, parseInt(entry.donePages) || 0);
+    if (!entry.target) {
+        // Fixed once for the day: what is left (including today's already
+        // read pages) spread over the days left, so falling behind raises
+        // tomorrow's wird instead of silently breaking the finish date.
+        const daysLeft = Math.max(1, plan.durationDays - khatmaElapsedDays(plan));
+        const remainingBeforeToday = Math.max(0, khatmaTotalPages(plan) - (plan.totalDonePages - entry.donePages));
+        entry.target = Math.min(remainingBeforeToday, Math.max(1, Math.ceil(remainingBeforeToday / daysLeft)));
+        if (remainingBeforeToday === 0) entry.target = 0;
+    }
+    plan.history[today] = entry;
+    return entry;
+}
+function khatmaPrayerSplit(target) {
+    const base = Math.floor(target / 5);
+    const rest = target % 5;
+    return KHATMA_PRAYERS.map((_, i) => base + (i < rest ? 1 : 0));
+}
+function khatmaPositionPage(plan) {
+    if (plan.totalDonePages >= khatmaTotalPages(plan)) return 604;
+    return (plan.totalDonePages % 604) + 1;
+}
+function khatmaStreak(plan) {
+    let streak = 0;
+    const cursor = new Date();
+    // Today not finished yet does not break yesterday's streak.
+    const todayEntry = plan.history[localDateKey(cursor)];
+    if (!todayEntry || !todayEntry.target || todayEntry.donePages < todayEntry.target) {
+        cursor.setDate(cursor.getDate() - 1);
+    }
+    while (true) {
+        const entry = plan.history[localDateKey(cursor)];
+        if (!entry || !entry.target || entry.donePages < entry.target) break;
+        streak++;
+        cursor.setDate(cursor.getDate() - 1);
+    }
+    return streak;
+}
 function changeKhatmaCount(delta) {
     if (delta === 0) currentKhatmaCount = 1;
     else currentKhatmaCount += delta;
-
-    if (currentKhatmaCount < 1) currentKhatmaCount = 1;
-    if (currentKhatmaCount > 10) currentKhatmaCount = 10;
-
+    currentKhatmaCount = Math.min(10, Math.max(1, currentKhatmaCount));
+    const plan = loadKhatmaPlan();
+    plan.count = currentKhatmaCount;
+    plan.totalDonePages = Math.min(plan.totalDonePages, khatmaTotalPages(plan));
+    const today = plan.history[localDateKey(new Date())];
+    if (today) today.target = null;
+    saveKhatmaPlan(plan);
     updateKhatmaUI();
-    localStorage.setItem('khatma_mode_advanced', currentKhatmaCount);
 }
-
+function changeKhatmaDuration(value) {
+    const plan = loadKhatmaPlan();
+    const days = parseInt(value);
+    plan.durationDays = KHATMA_DURATIONS.includes(days) ? days : 30;
+    const today = plan.history[localDateKey(new Date())];
+    if (today) today.target = null;
+    saveKhatmaPlan(plan);
+    updateKhatmaUI();
+    showToast(`خطة الختمة بقت ${plan.durationDays.toLocaleString('ar-EG')} يوم، والورد اليومي اتحسب على كده`, 3500);
+}
+function setKhatmaCurrentPage() {
+    const input = document.getElementById('khatma-current-page');
+    const page = parseInt(input && input.value);
+    if (!page || page < 1 || page > 604) {
+        showToast('اكتب رقم صفحة من 1 إلى 604', 3500);
+        return;
+    }
+    const plan = loadKhatmaPlan();
+    const cycle = Math.min(plan.count - 1, Math.floor(plan.totalDonePages / 604));
+    plan.totalDonePages = cycle * 604 + (page - 1);
+    saveKhatmaPlan(plan);
+    updateKhatmaUI();
+    showToast(`تمام، موضعك بقى صفحة ${page.toLocaleString('ar-EG')} والخطة اتظبطت عليه`, 3500);
+}
+async function resetKhatmaPlan() {
+    const ok = await showAppConfirm('هتبدأ خطة ختمة جديدة من صفحة 1، وهيتمسح تقدم الخطة الحالية وسجل أيامها. متأكد؟',
+        { title: 'خطة ختمة جديدة', confirmText: 'ابدأ من جديد', danger: true });
+    if (!ok) return;
+    const old = loadKhatmaPlan();
+    const plan = { ...defaultKhatmaPlan(), count: old.count, durationDays: old.durationDays };
+    saveKhatmaPlan(plan);
+    localStorage.removeItem('khatma_today_checks');
+    updateKhatmaUI();
+    showToast('بدأت خطة ختمة جديدة من صفحة 1، ربنا يتقبل', 3500);
+}
+function openKhatmaTodayWird() {
+    const plan = loadKhatmaPlan();
+    if (plan.totalDonePages >= khatmaTotalPages(plan)) {
+        showToast('🎉 خلصت الخطة كلها. ابدأ خطة جديدة لما تحب.', 4000);
+        return;
+    }
+    const page = khatmaPositionPage(plan);
+    const start = mushafPageStarts[page - 1];
+    if (!start) return;
+    navTo('read');
+    const select = document.getElementById('surah-select-read');
+    if (select) select.value = start[0];
+    loadSurahText(start[0], start[1]);
+    showToast(`ورد النهاردة بيبدأ من صفحة ${page.toLocaleString('ar-EG')} — سورة ${surahNames[start[0] - 1]} آية ${start[1].toLocaleString('ar-EG')}`, 4500);
+}
+function syncKhatmaLegacyChecks(entry) {
+    localStorage.setItem('khatma_today_checks', JSON.stringify({ date: localDateKey(new Date()), done: entry.checks }));
+}
+function toggleKhatmaPrayer(i) {
+    const plan = loadKhatmaPlan();
+    const entry = khatmaTodayEntry(plan);
+    const split = khatmaPrayerSplit(entry.target);
+    if (entry.checks.includes(i)) {
+        entry.checks = entry.checks.filter(x => x !== i);
+        plan.totalDonePages = Math.max(0, plan.totalDonePages - split[i]);
+    } else {
+        entry.checks = [...entry.checks, i].sort((a, b) => a - b);
+        plan.totalDonePages = Math.min(khatmaTotalPages(plan), plan.totalDonePages + split[i]);
+    }
+    entry.donePages = entry.checks.reduce((sum, idx) => sum + split[idx], 0);
+    saveKhatmaPlan(plan);
+    syncKhatmaLegacyChecks(entry);
+    renderKhatmaToday();
+}
+function completeKhatmaToday() {
+    const plan = loadKhatmaPlan();
+    const entry = khatmaTodayEntry(plan);
+    const split = khatmaPrayerSplit(entry.target);
+    const missing = [0, 1, 2, 3, 4].filter(i => !entry.checks.includes(i));
+    if (!missing.length) {
+        showToast('ورد النهاردة خلصان أصلاً ✓', 3000);
+        return;
+    }
+    plan.totalDonePages = Math.min(khatmaTotalPages(plan),
+        plan.totalDonePages + missing.reduce((sum, i) => sum + split[i], 0));
+    entry.checks = [0, 1, 2, 3, 4];
+    entry.donePages = entry.target;
+    saveKhatmaPlan(plan);
+    syncKhatmaLegacyChecks(entry);
+    renderKhatmaToday();
+    showToast(plan.totalDonePages >= khatmaTotalPages(plan)
+        ? '🎉 ختمت القرآن، تقبل الله منك وجعله في ميزان حسناتك'
+        : '✓ خلصت ورد النهاردة، ربنا يتقبل', 4000);
+}
 function updateKhatmaUI() {
     const display = document.getElementById('khatma-count-display');
-    const perPrayer = document.getElementById('pages-per-prayer');
-    const perDay = document.getElementById('pages-per-day');
     const levelText = document.getElementById('khatma-level-text');
-
     if (!display) return;
-
-    const dailyTarget = 20 * currentKhatmaCount;
-    const prayerTarget = 4 * currentKhatmaCount;
-
     display.innerText = currentKhatmaCount;
-    if (perDay) perDay.innerText = dailyTarget;
-    if (perPrayer) perPrayer.innerText = prayerTarget;
-
     if (levelText) {
         if (currentKhatmaCount === 1) {
             levelText.innerText = "⭐ مستوى سهل (ختمة واحدة)";
@@ -8901,51 +9596,104 @@ function updateKhatmaUI() {
             levelText.innerText = "🔥 مستوى متقدم (" + currentKhatmaCount + " ختمات)";
             levelText.style.color = "#EF4444";
         } else {
-            levelText.innerText = "🏆 مستو أبطال (" + currentKhatmaCount + " ختمات)";
+            levelText.innerText = "🏆 مستوى أبطال (" + currentKhatmaCount + " ختمات)";
             levelText.style.color = "#8B5CF6";
         }
     }
-    if (typeof renderKhatmaToday === 'function') renderKhatmaToday();
-}
-
-
-function renderKhatmaToday() {
-    const summary = document.getElementById('khatma-plan-summary');
-    if (summary) {
-        summary.textContent = currentKhatmaCount === 1
-            ? 'الخطة: ختمة كل 30 يوماً — 20 صفحة يومياً (جزء واحد)، 4 صفحات بعد كل صلاة.'
-            : `الخطة: ${currentKhatmaCount} ختمات كل 30 يوماً — ${20 * currentKhatmaCount} صفحة يومياً، ${4 * currentKhatmaCount} صفحات بعد كل صلاة.`;
-    }
-    const box = document.getElementById('khatma-today-checks');
-    if (!box) return;
-    const today = new Date().toDateString();
-    let saved = {};
-    try { saved = JSON.parse(localStorage.getItem('khatma_today_checks')) || {}; } catch (e) { saved = {}; }
-    if (saved.date !== today) saved = { date: today, done: [] };
-    const prayers = ['الفجر','الظهر','العصر','المغرب','العشاء'];
-    box.innerHTML = prayers.map((p, i) => {
-        const done = saved.done.includes(i);
-        return `<button type="button" onclick="toggleKhatmaPrayer(${i})" style="flex:1; padding:8px 2px; border-radius:10px; border:1px solid ${done ? '#047857' : 'var(--card-border)'}; background:${done ? '#047857' : 'transparent'}; color:${done ? '#fff' : 'var(--text-main)'}; font-family:'Cairo'; font-size:.78rem; font-weight:700; cursor:pointer;">${done ? '✓ ' : ''}${p}</button>`;
-    }).join('');
-    const donePages = saved.done.length * 4 * currentKhatmaCount;
-    const totalPages = 20 * currentKhatmaCount;
-    const prog = document.getElementById('khatma-today-progress');
-    if (prog) prog.textContent = `ورد اليوم: ${donePages} من ${totalPages} صفحة (${Math.round(donePages / totalPages * 100)}%)`;
-    const bar = document.getElementById('khatma-today-bar');
-    if (bar) bar.style.width = (donePages / totalPages * 100) + '%';
-}
-function toggleKhatmaPrayer(i) {
-    const today = new Date().toDateString();
-    let saved = {};
-    try { saved = JSON.parse(localStorage.getItem('khatma_today_checks')) || {}; } catch (e) { saved = {}; }
-    if (saved.date !== today) saved = { date: today, done: [] };
-    saved.done = saved.done.includes(i) ? saved.done.filter(x => x !== i) : [...saved.done, i];
-    localStorage.setItem('khatma_today_checks', JSON.stringify(saved));
     renderKhatmaToday();
 }
+function renderKhatmaToday() {
+    const plan = loadKhatmaPlan();
+    currentKhatmaCount = plan.count;
+    const entry = khatmaTodayEntry(plan);
+    saveKhatmaPlan(plan);
+    const split = khatmaPrayerSplit(entry.target);
+    const total = khatmaTotalPages(plan);
+    const donePages = entry.donePages;
+    const totalPages = entry.target;
 
+    const summary = document.getElementById('khatma-plan-summary');
+    if (summary) {
+        summary.textContent = plan.count === 1
+            ? `الخطة: ختمة في ${plan.durationDays.toLocaleString('ar-EG')} يوم — ورد النهاردة ${totalPages.toLocaleString('ar-EG')} صفحة.`
+            : `الخطة: ${plan.count.toLocaleString('ar-EG')} ختمات في ${plan.durationDays.toLocaleString('ar-EG')} يوم — ورد النهاردة ${totalPages.toLocaleString('ar-EG')} صفحة.`;
+    }
+    const perDay = document.getElementById('pages-per-day');
+    if (perDay) perDay.innerText = totalPages;
+    const perPrayer = document.getElementById('pages-per-prayer');
+    if (perPrayer) {
+        const lo = Math.min(...split), hi = Math.max(...split);
+        perPrayer.innerText = lo === hi ? lo : `${lo}-${hi}`;
+    }
+    const durationSel = document.getElementById('khatma-duration');
+    if (durationSel) durationSel.value = String(plan.durationDays);
+    const pageInput = document.getElementById('khatma-current-page');
+    if (pageInput && document.activeElement !== pageInput) pageInput.value = khatmaPositionPage(plan);
+
+    const box = document.getElementById('khatma-today-checks');
+    if (box) {
+        box.innerHTML = KHATMA_PRAYERS.map((p, i) => {
+            const done = entry.checks.includes(i);
+            return `<button type="button" onclick="toggleKhatmaPrayer(${i})" style="flex:1; padding:8px 2px; border-radius:10px; border:1px solid ${done ? '#047857' : 'var(--card-border)'}; background:${done ? '#047857' : 'transparent'}; color:${done ? '#fff' : 'var(--text-main)'}; font-family:'Cairo'; font-size:.78rem; font-weight:700; cursor:pointer;">${done ? '✓ ' : ''}${p}<br><small>${split[i].toLocaleString('ar-EG')} ص</small></button>`;
+        }).join('');
+    }
+    const prog = document.getElementById('khatma-today-progress');
+    if (prog) prog.textContent = totalPages
+        ? `ورد اليوم: ${donePages.toLocaleString('ar-EG')} من ${totalPages.toLocaleString('ar-EG')} صفحة (${Math.round(donePages / totalPages * 100).toLocaleString('ar-EG')}%)`
+        : 'ورد اليوم خلصان ✓';
+    const bar = document.getElementById('khatma-today-bar');
+    if (bar) bar.style.width = (totalPages ? donePages / totalPages * 100 : 100) + '%';
+
+    const overallPct = total ? Math.round(plan.totalDonePages / total * 100) : 0;
+    const overall = document.getElementById('khatma-overall-progress');
+    if (overall) {
+        const cycle = Math.min(plan.count, Math.floor(plan.totalDonePages / 604) + 1);
+        overall.textContent = plan.totalDonePages >= total
+            ? `🎉 خلصت الخطة كلها: ${total.toLocaleString('ar-EG')} صفحة. تقبل الله.`
+            : `تقدم الخطة: ${plan.totalDonePages.toLocaleString('ar-EG')} من ${total.toLocaleString('ar-EG')} صفحة (${overallPct.toLocaleString('ar-EG')}%) • انت في الختمة ${cycle.toLocaleString('ar-EG')}، واصل لصفحة ${khatmaPositionPage(plan).toLocaleString('ar-EG')}`;
+    }
+    const overallBar = document.getElementById('khatma-overall-bar');
+    if (overallBar) overallBar.style.width = overallPct + '%';
+
+    const range = document.getElementById('khatma-today-range');
+    if (range) {
+        if (plan.totalDonePages >= total) range.textContent = '';
+        else {
+            const fromPage = Math.max(1, khatmaPositionPage(plan) - donePages);
+            const toPage = Math.min(604, fromPage + Math.max(0, totalPages - 1));
+            range.textContent = `📖 ورد النهاردة: من صفحة ${fromPage.toLocaleString('ar-EG')} إلى صفحة ${toPage.toLocaleString('ar-EG')}`;
+        }
+    }
+    const pace = document.getElementById('khatma-pace');
+    if (pace) {
+        const elapsed = khatmaElapsedDays(plan);
+        const finish = addCalendarDays(parseLocalDateKey(plan.startDate) || new Date(), plan.durationDays - 1);
+        const expected = Math.round(total * Math.min(elapsed + 1, plan.durationDays) / plan.durationDays);
+        const diff = plan.totalDonePages - expected;
+        const streak = khatmaStreak(plan);
+        const paceText = plan.totalDonePages >= total ? 'الخطة كملت قبل معادها أو في معادها.'
+            : diff > 0 ? `انت متقدم ${diff.toLocaleString('ar-EG')} صفحة عن الخطة، عاش.`
+            : diff < 0 ? `انت متأخر ${Math.abs(diff).toLocaleString('ar-EG')} صفحة، والورد اليومي اتزود عشان تلحق.`
+            : 'انت ماشي على الخطة بالظبط.';
+        pace.textContent = `${paceText} معاد الختم المتوقع: ${formatArabicGregorianDate(finish)}.${streak ? ` سلسلة الالتزام: ${streak.toLocaleString('ar-EG')} يوم.` : ''}`;
+    }
+    const last7 = document.getElementById('khatma-last7');
+    if (last7) {
+        const dots = [];
+        for (let back = 6; back >= 0; back--) {
+            const day = addCalendarDays(new Date(), -back);
+            const e = plan.history[localDateKey(day)];
+            const cls = e && e.target && e.donePages >= e.target ? 'done' : e && e.donePages > 0 ? 'partial' : '';
+            const label = back === 0 ? 'النهاردة' : AR_WEEKDAYS[day.getDay()];
+            const value = e && e.target ? `${e.donePages.toLocaleString('ar-EG')}/${e.target.toLocaleString('ar-EG')}` : '—';
+            dots.push(`<span class="khatma-day-dot ${cls}">${label}<br>${cls === 'done' ? '✓' : value}</span>`);
+        }
+        last7.innerHTML = dots.join('');
+    }
+}
 function initKhatma() {
-    currentKhatmaCount = parseInt(localStorage.getItem('khatma_mode_advanced')) || 1;
+    const plan = loadKhatmaPlan();
+    currentKhatmaCount = plan.count;
     updateKhatmaUI();
 }
 
@@ -8959,26 +9707,29 @@ function showKhatmaModal(type) {
             `;
 
     const isPrayer = type === 'prayer';
-    const pages = currentKhatmaCount * (isPrayer ? 4 : 20);
+    const plan = loadKhatmaPlan();
+    const entry = khatmaTodayEntry(plan);
+    const split = khatmaPrayerSplit(entry.target);
+    const pages = isPrayer ? Math.max(...split) : entry.target;
     const title = isPrayer ? 'ورد كل صلاة 🕌' : 'المجموع اليومي 📖';
 
     let details = '';
     if (isPrayer) {
         details = `
                     <div style="text-align: right; margin-top: 15px; color: var(--text-main); font-size: 1.1rem; line-height: 1.8;">
-                        <p>لتحقيق هدفك في ختم القرآن <b>${currentKhatmaCount} مرات</b> شهرياً، يتوجب عليك قراءة <b>${pages} صفحات</b> بعد كل صلاة مفروضة:</p>
+                        <p>لتحقيق هدفك في ختم القرآن <b>${currentKhatmaCount} مرات</b> في ${plan.durationDays} يوم، ورد النهاردة ${entry.target} صفحة متقسمة بعد كل صلاة مفروضة:</p>
                         <ul style="list-style: none; padding: 0; margin-top: 10px; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 10px;">
-                            <li><i class="fas fa-sun" style="color:var(--primary); margin-left:8px;"></i> الفجر: ${pages} صفحات</li>
-                            <li><i class="fas fa-sun" style="color:var(--primary); margin-left:8px;"></i> الظهر: ${pages} صفحات</li>
-                            <li><i class="fas fa-cloud-sun" style="color:var(--primary); margin-left:8px;"></i> العصر: ${pages} صفحات</li>
-                            <li><i class="fas fa-moon" style="color:var(--primary); margin-left:8px;"></i> المغرب: ${pages} صفحات</li>
-                            <li><i class="fas fa-star" style="color:var(--primary); margin-left:8px;"></i> العشاء: ${pages} صفحات</li>
+                            <li><i class="fas fa-sun" style="color:var(--primary); margin-left:8px;"></i> الفجر: ${split[0]} صفحات</li>
+                            <li><i class="fas fa-sun" style="color:var(--primary); margin-left:8px;"></i> الظهر: ${split[1]} صفحات</li>
+                            <li><i class="fas fa-cloud-sun" style="color:var(--primary); margin-left:8px;"></i> العصر: ${split[2]} صفحات</li>
+                            <li><i class="fas fa-moon" style="color:var(--primary); margin-left:8px;"></i> المغرب: ${split[3]} صفحات</li>
+                            <li><i class="fas fa-star" style="color:var(--primary); margin-left:8px;"></i> العشاء: ${split[4]} صفحات</li>
                         </ul>
                     </div>`;
     } else {
         details = `
                     <div style="text-align: center; margin-top: 15px; color: var(--text-main); font-size: 1.1rem; line-height: 1.8;">
-                        <p>لكي تختم القرآن <b>${currentKhatmaCount} مرات</b> خلال الشهر، فإن هدفك اليومي هو قراءة <b>${pages} صفحة</b> (أي ما يعادل تقريباً ${currentKhatmaCount} جزء يومياً).</p>
+                        <p>لكي تختم القرآن <b>${currentKhatmaCount} مرات</b> في ${plan.durationDays} يوم، ورد النهاردة هو <b>${pages} صفحة</b>، من صفحة ${khatmaPositionPage(plan)}.</p>
                         <i class="fas fa-book-reader" style="font-size: 3rem; color: var(--primary); margin-top: 20px;"></i>
                     </div>`;
     }

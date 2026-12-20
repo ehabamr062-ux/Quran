@@ -42,7 +42,7 @@
             window.__deferredInstallPrompt = event;
         });
     </script>
-    <link rel="stylesheet" href="style.css?v=49">
+    <link rel="stylesheet" href="style.css?v=50">
 </head>
 
 <body>
@@ -275,6 +275,34 @@
                     <div style="height:8px; background:rgba(0,0,0,0.08); border-radius:99px; overflow:hidden; margin:6px 0 10px;"><div id="khatma-today-bar" style="height:100%; width:0%; background:#047857; border-radius:99px; transition:width .3s;"></div></div>
                     <div id="khatma-today-checks" style="display:flex; gap:6px;"></div>
                     <div style="font-size:0.72rem; color:var(--text-sec); margin-top:6px;">علّم على الصلاة بعد ما تخلص وردها، وبيتصفر لوحده كل يوم.</div>
+                    <div class="khatma-plan-box">
+                        <label class="khatma-field">مدة الخطة
+                            <select id="khatma-duration" onchange="changeKhatmaDuration(this.value)">
+                                <option value="7">7 أيام</option>
+                                <option value="10">10 أيام</option>
+                                <option value="15">15 يوماً</option>
+                                <option value="30" selected>30 يوماً</option>
+                                <option value="60">60 يوماً</option>
+                                <option value="90">90 يوماً</option>
+                            </select>
+                        </label>
+                        <label class="khatma-field">أنا واصل لصفحة
+                            <span class="khatma-page-set">
+                                <input id="khatma-current-page" type="number" min="1" max="604" inputmode="numeric" value="1">
+                                <button type="button" onclick="setKhatmaCurrentPage()">حفظ</button>
+                            </span>
+                        </label>
+                    </div>
+                    <div id="khatma-overall-progress" class="khatma-overall"></div>
+                    <div class="khatma-bar"><div id="khatma-overall-bar"></div></div>
+                    <div id="khatma-today-range" class="khatma-range"></div>
+                    <div id="khatma-pace" class="khatma-pace"></div>
+                    <div id="khatma-last7" class="khatma-last7" aria-label="آخر سبعة أيام"></div>
+                    <div class="khatma-actions">
+                        <button type="button" onclick="openKhatmaTodayWird()">📖 افتح ورد النهاردة</button>
+                        <button type="button" onclick="completeKhatmaToday()">✓ خلصت ورد النهاردة</button>
+                        <button type="button" class="khatma-reset" onclick="resetKhatmaPlan()">ابدأ خطة جديدة</button>
+                    </div>
                 </div>
 
                 <!-- Prayer target + attention arrow -->
@@ -368,6 +396,14 @@
                     <div>
                         <div class="t">أجزاء المصحف</div>
                         <div class="s">تصفح بالأجزاء</div>
+                    </div>
+                </div>
+
+                <div class="svc-card" onclick="navTo('hifz')">
+                    <i class="fas fa-brain" style="color:#047857;"></i>
+                    <div>
+                        <div class="t">الحفظ والتسميع</div>
+                        <div class="s">اخفي وسمّع وصحّح</div>
                     </div>
                 </div>
 
@@ -493,6 +529,22 @@
             <div id="quran-search-results" class="quran-search-results" style="display:none;"></div>
             <div id="surah-info-bar" style="display:none;"></div>
 
+            <!-- Tafseer offline download -->
+            <div class="tafseer-offline-card" id="tafseer-offline-card">
+                <div class="tafseer-offline-head">
+                    <div>
+                        <div class="tafseer-offline-title"><i class="fas fa-download"></i> التفسير الميسّر أوفلاين</div>
+                        <div class="tafseer-offline-status" id="tafseer-offline-status">بنراجع المحفوظ على جهازك…</div>
+                    </div>
+                    <div class="tafseer-offline-actions">
+                        <button type="button" id="tafseer-download-btn" onclick="downloadTafseerOffline()">نزّل التفسير كاملاً</button>
+                        <button type="button" id="tafseer-stop-btn" onclick="stopTafseerDownload()" style="display:none;">إيقاف</button>
+                    </div>
+                </div>
+                <div class="tafseer-offline-bar"><div id="tafseer-offline-fill"></div></div>
+                <div class="tafseer-offline-hint">نزّله مرة واحدة وانت متصل، وبعدها تفسير كل السور والآيات يشتغل من غير نت. لو وقفت في النص، كمّل بعدين من مكان ما وقفت.</div>
+            </div>
+
             <!-- Mushaf Page -->
             <div class="mushaf-page">
                 <div class="mushaf-top-border"></div>
@@ -528,6 +580,70 @@
                 style="position:fixed; bottom:80px; left:50%; transform:translateX(-50%); width:auto; padding:10px 25px; background:rgba(0,0,0,0.85); z-index:2000; display:none; border-radius:25px; border:1px solid var(--primary); color:var(--primary); cursor:pointer; font-family:'Cairo';">
                 <i class="fas fa-compress"></i> خروج من وضع القراءة
             </button>
+        </div>
+
+
+        <div id="p-hifz" class="page">
+            <div class="card hifz-card">
+                <h3 class="hifz-title"><i class="fas fa-brain"></i> الحفظ والتسميع</h3>
+                <p class="hifz-sub">اختر السورة والآيات، اسمع وكرر، وبعدين اخفي النص وسمّع بالكتابة أو بصوتك والتطبيق يصحح لك.</p>
+                <div id="hifz-summary" class="hifz-summary"></div>
+                <div class="hifz-controls">
+                    <label>السورة
+                        <select id="hifz-surah" onchange="hifzSurahChanged()"></select>
+                    </label>
+                    <label>من آية
+                        <input id="hifz-from" type="number" min="1" inputmode="numeric" value="1" onchange="hifzRangeChanged()">
+                    </label>
+                    <label>إلى آية
+                        <input id="hifz-to" type="number" min="1" inputmode="numeric" value="5" onchange="hifzRangeChanged()">
+                    </label>
+                    <label>تكرار الاستماع
+                        <select id="hifz-repeat" onchange="hifzRepeatChanged()">
+                            <option value="1">مرة واحدة</option>
+                            <option value="3" selected>3 مرات</option>
+                            <option value="5">5 مرات</option>
+                            <option value="10">10 مرات</option>
+                        </select>
+                    </label>
+                </div>
+                <div class="hifz-modes" role="tablist" aria-label="طريقة التسميع">
+                    <button type="button" id="hifz-mode-hide" onclick="setHifzMode('hide')">👁️ إخفاء تدريجي</button>
+                    <button type="button" id="hifz-mode-write" onclick="setHifzMode('write')">✍️ تسميع بالكتابة</button>
+                    <button type="button" id="hifz-mode-voice" onclick="setHifzMode('voice')">🎙️ تسميع بالصوت</button>
+                </div>
+                <div id="hifz-hide-levels" class="hifz-hide-levels">
+                    <button type="button" id="hifz-level-0" onclick="setHifzHideLevel(0)">النص كامل</button>
+                    <button type="button" id="hifz-level-1" onclick="setHifzHideLevel(1)">أول كلمة بس</button>
+                    <button type="button" id="hifz-level-2" onclick="setHifzHideLevel(2)">مخفي تماماً</button>
+                </div>
+                <div class="hifz-ayah-box">
+                    <div id="hifz-ayah-ref" class="hifz-ayah-ref">—</div>
+                    <div id="hifz-ayah-text" class="hifz-ayah-text" onclick="toggleHifzReveal()" title="دوس عشان تظهر أو تخفي">…</div>
+                    <div id="hifz-ayah-meta" class="hifz-ayah-meta"></div>
+                </div>
+                <div class="hifz-actions">
+                    <button type="button" id="hifz-listen-btn" onclick="playHifzAyah()">🔊 اسمع وكرر</button>
+                    <button type="button" onclick="toggleHifzReveal()">👁️ أظهر / اخفي</button>
+                    <button type="button" onclick="markHifzMemorized()">✓ حفظتها</button>
+                </div>
+                <div id="hifz-write-box" class="hifz-answer-box" style="display:none;">
+                    <label for="hifz-answer">اكتب الآية من حفظك</label>
+                    <textarea id="hifz-answer" rows="4" placeholder="اكتب هنا من غير ما تبص على النص…"></textarea>
+                    <button type="button" class="hifz-check-btn" onclick="checkHifzAnswer()">صحّح التسميع</button>
+                </div>
+                <div id="hifz-voice-box" class="hifz-answer-box" style="display:none;">
+                    <button type="button" id="hifz-voice-btn" class="hifz-check-btn" onclick="startHifzVoice()">🎙️ دوس وسمّع بصوتك</button>
+                    <div id="hifz-voice-transcript" class="hifz-transcript"></div>
+                    <div class="hifz-hint">التسميع بالصوت بيشتغل أحسن في كروم ومحتاج ميكروفون وإنترنت، لأن التعرف على الكلام بيتم في المتصفح.</div>
+                </div>
+                <div id="hifz-result" class="hifz-result" style="display:none;"></div>
+                <div class="hifz-nav">
+                    <button type="button" onclick="moveHifzAyah(1)">الآية التالية ←</button>
+                    <button type="button" onclick="moveHifzAyah(-1)">→ الآية السابقة</button>
+                </div>
+            </div>
+            <div style="height:100px;"></div>
         </div>
 
         <div id="p-listen" class="page">
@@ -1793,7 +1909,7 @@
     <audio id="adhan-audio" preload="none"></audio>
     <audio id="silent-audio" preload="none" loop src="data:audio/mp3;base64,//NExAAAAANIAAAAAExBTUUzLjEwMKqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq"></audio>
 
-    <script src="app.js?v=49" defer></script>
+    <script src="app.js?v=50" defer></script>
 </body>
 
 </html>
