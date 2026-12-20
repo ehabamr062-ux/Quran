@@ -3870,3 +3870,97 @@ html,body{overflow-x:clip}
 .dua-actions button{width:auto;margin:0;padding:8px 13px;border-radius:10px;border:1px solid var(--card-border);background:var(--bg-card);color:var(--text-main);font-family:'Cairo';font-weight:700;cursor:pointer}
 .dua-actions .dua-del{color:#DC2626}
 @media (max-width:520px){.feat-grid{grid-template-columns:1fr}}
+
+/* ===== v56: reading statistics fix ===== */
+.reading-stats-body{line-height:1.7}
+.reading-stats-summary{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.reading-stats-chip{display:inline-flex;align-items:center;gap:5px;padding:7px 11px;border:1px solid rgba(4,120,87,.22);border-radius:99px;background:rgba(4,120,87,.08);color:var(--text-main);font-size:.86rem;font-weight:700}
+.reading-stats-chip strong{color:#047857;font-size:1rem}
+.reading-stats-note{margin-top:9px;color:var(--text-sec);font-size:.86rem;line-height:1.8}
+.reading-stats-week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin-top:14px}
+.reading-stats-week[hidden]{display:none!important}
+.reading-stats-day{min-width:0;gap:4px;font-size:.78rem}
+.reading-stats-value{min-height:1.25em;color:var(--text-main);font-weight:900;font-variant-numeric:tabular-nums}
+.reading-stats-bar-wrap{width:min(34px,100%);height:46px;margin:0 auto;border-radius:9px;background:rgba(4,120,87,.09)}
+.reading-stats-bar{border-radius:9px 9px 0 0}
+.reading-stats-day small{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.7rem;line-height:1.35}
+.reading-stats-day.today{color:#047857}
+.reading-stats-day.today .reading-stats-bar-wrap{outline:2px solid rgba(4,120,87,.45);outline-offset:1px}
+.reading-stats-day.today small{color:#047857;font-weight:900}
+
+/* ===== v57: fasting, weekly azkar, reading challenge, certificates ===== */
+.growth-card{scroll-margin-top:18px}
+.growth-toolbar{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:10px;margin:0 0 12px;text-align:center}
+.growth-toolbar button,.growth-actions button,.challenge-presets button{width:auto;margin:0;padding:11px 14px;border-radius:12px;border:1px solid var(--card-border);background:var(--bg-body);color:var(--text-main);font-family:'Cairo',sans-serif;font-weight:800;cursor:pointer;box-sizing:border-box}
+.growth-toolbar strong{color:var(--text-main);font-size:1.05rem}
+.fasting-weekdays,.fasting-calendar{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.fasting-weekdays{margin-bottom:6px;color:var(--text-sec);font-size:.72rem;font-weight:800;text-align:center}
+.fasting-day{min-width:0;min-height:82px;margin:0;padding:7px 3px;border:1px solid var(--card-border);border-radius:13px;background:var(--bg-body);color:var(--text-main);font-family:'Cairo',sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:2px;cursor:pointer;box-sizing:border-box}
+.fasting-day.empty{border:0;background:transparent;cursor:default}
+.fasting-day strong{font-size:1.05rem;line-height:1.2}
+.fasting-day small{max-width:100%;color:var(--text-sec);font-size:.62rem;line-height:1.35;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fasting-day em{max-width:100%;color:#0369A1;font-size:.62rem;font-style:normal;font-weight:800;line-height:1.35;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fasting-day span{font-size:.68rem;font-weight:900;line-height:1.3}
+.fasting-day.suggested{border-color:rgba(3,105,161,.55);background:rgba(3,105,161,.07)}
+.fasting-day.planned{border-color:#0369A1;background:rgba(3,105,161,.16)}
+.fasting-day.planned span{color:#0369A1}
+.fasting-day.fasted{border-color:#047857;background:rgba(4,120,87,.16)}
+.fasting-day.fasted span{color:#047857}
+.fasting-day.missed{border-color:#DC2626;background:rgba(220,38,38,.10)}
+.fasting-day.missed span{color:#DC2626}
+.fasting-day.avoid{opacity:.72}
+.fasting-day.avoid em{color:#B45309}
+.fasting-day.today{outline:3px solid rgba(4,120,87,.35);outline-offset:1px}
+.growth-legend{display:flex;flex-wrap:wrap;gap:12px;margin-top:12px;color:var(--text-sec);font-size:.82rem;font-weight:700}
+.growth-legend span{display:inline-flex;align-items:center;gap:5px}
+.legend-dot{width:12px;height:12px;border-radius:4px;border:1px solid var(--card-border);display:inline-block}
+.legend-dot.planned{background:rgba(3,105,161,.35)}
+.legend-dot.fasted{background:rgba(4,120,87,.4)}
+.legend-dot.missed{background:rgba(220,38,38,.3)}
+.legend-dot.suggested{background:rgba(3,105,161,.1);border-color:#0369A1}
+.growth-note{margin-top:12px;color:var(--text-sec);line-height:1.9;font-size:.92rem}
+.growth-qada{display:flex;justify-content:space-between;align-items:center;gap:14px;margin-top:16px;padding:14px;border:1px solid var(--card-border);border-radius:15px;background:var(--bg-body)}
+.growth-qada strong{color:var(--text-main)}
+.growth-qada small{display:block;margin-top:3px;color:var(--text-sec);line-height:1.7}
+.growth-counter{display:flex;align-items:center;gap:10px;flex:0 0 auto}
+.growth-counter button{width:42px;height:42px;margin:0;padding:0;border-radius:12px;border:1px solid var(--card-border);background:var(--bg-card);color:var(--text-main);font-size:1.35rem;font-weight:900;cursor:pointer}
+.growth-counter strong{min-width:42px;text-align:center;font-size:1.25rem}
+.weekly-azkar-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin:8px 0 16px}
+.weekly-azkar-day{min-width:0;display:flex;flex-direction:column;align-items:center;gap:5px;color:var(--text-sec);font-size:.75rem}
+.weekly-azkar-day strong{color:var(--text-main);font-size:.9rem}
+.weekly-azkar-bar-wrap{width:min(38px,100%);height:72px;border-radius:10px;background:rgba(4,120,87,.09);display:flex;align-items:flex-end;overflow:hidden}
+.weekly-azkar-bar{display:block;width:100%;min-height:0;border-radius:10px 10px 0 0;background:#047857}
+.weekly-azkar-day.today{color:#047857;font-weight:900}
+.weekly-azkar-day.today .weekly-azkar-bar-wrap{outline:2px solid rgba(4,120,87,.45);outline-offset:1px}
+.growth-goal-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px;color:var(--text-main);font-weight:800}
+.growth-goal-row select,.certificate-form select{margin:0;padding:12px;border-radius:12px;border:1px solid var(--card-border);background:var(--bg-body);color:var(--text-main);font-family:'Cairo',sans-serif;font-size:1rem;box-sizing:border-box;width:100%}
+.growth-goal-row select{width:auto;min-width:150px}
+.growth-progress{height:14px;border-radius:99px;background:rgba(4,120,87,.12);overflow:hidden}
+.growth-progress span{display:block;width:0;height:100%;border-radius:99px;background:linear-gradient(90deg,#047857,#10B981);transition:width .35s ease}
+.growth-actions{display:flex;flex-wrap:wrap;gap:9px;margin-top:15px}
+.growth-actions button{flex:1 1 150px}
+.growth-actions .growth-primary{background:#047857;border-color:#047857;color:#fff}
+.growth-actions .growth-danger{color:#DC2626}
+.challenge-presets{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin:15px 0}
+.challenge-presets button{line-height:1.7}
+.challenge-custom{margin-bottom:0}
+.certificate-milestones{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-bottom:15px}
+.certificate-milestone{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:8px;padding:11px;border:1px solid var(--card-border);border-radius:13px;background:var(--bg-body);color:var(--text-sec)}
+.certificate-milestone strong{color:var(--text-main);font-size:.9rem}
+.certificate-milestone small{font-weight:800}
+.certificate-milestone.unlocked{border-color:#047857;background:rgba(4,120,87,.1);color:#047857}
+.certificate-form{margin-bottom:0}
+@media (max-width:560px){
+  .fasting-weekdays,.fasting-calendar{gap:4px}
+  .fasting-day{min-height:76px;padding:6px 2px;border-radius:11px}
+  .fasting-day small{font-size:.55rem}
+  .fasting-day em{font-size:.55rem}
+  .fasting-day span{font-size:.6rem}
+  .growth-toolbar{grid-template-columns:1fr 1fr}
+  .growth-toolbar strong{grid-column:1/-1;grid-row:1}
+  .growth-qada{align-items:flex-start;flex-direction:column}
+  .challenge-presets{grid-template-columns:1fr}
+  .certificate-milestones{grid-template-columns:1fr}
+  .growth-goal-row{align-items:stretch;flex-direction:column}
+  .growth-goal-row select{width:100%}
+}

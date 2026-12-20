@@ -42,7 +42,7 @@
             window.__deferredInstallPrompt = event;
         });
     </script>
-    <link rel="stylesheet" href="style.css?v=55">
+    <link rel="stylesheet" href="style.css?v=57">
 </head>
 
 <body>
@@ -199,7 +199,7 @@
                     <span id="reading-stats-streak" class="reading-stats-streak"></span>
                 </div>
                 <div id="reading-stats-body" class="reading-stats-body">لسه بنجمع قراءتك… افتح المصحف واقرأ، وإحصائياتك هتظهر هنا.</div>
-                <div id="reading-stats-week" class="reading-stats-week" aria-label="صفحات آخر سبعة أيام"></div>
+                <div id="reading-stats-week" class="reading-stats-week" aria-label="صفحات آخر سبعة أيام" hidden></div>
             </div>
 
             <!-- Continue Reading -->
@@ -521,6 +521,34 @@
                     <div>
                         <div class="t">مفكرة أدعيتي</div>
                         <div class="s">اكتب دعاءك وتابعه</div>
+                    </div>
+                </div>
+                <div class="svc-card" onclick="navTo('growth','fasting')">
+                    <i class="fas fa-calendar-check" style="color:#0369A1;"></i>
+                    <div>
+                        <div class="t">تقويم الصيام</div>
+                        <div class="s">خطط وعلّم على صيامك</div>
+                    </div>
+                </div>
+                <div class="svc-card" onclick="navTo('growth','weekly-azkar')">
+                    <i class="fas fa-chart-column" style="color:#047857;"></i>
+                    <div>
+                        <div class="t">أذكارك الأسبوعية</div>
+                        <div class="s">تقدمك وهدفك كل أسبوع</div>
+                    </div>
+                </div>
+                <div class="svc-card" onclick="navTo('growth','reading-challenge')">
+                    <i class="fas fa-trophy" style="color:#B45309;"></i>
+                    <div>
+                        <div class="t">تحدي القراءة</div>
+                        <div class="s">هدف صفحات ومتابعة يومية</div>
+                    </div>
+                </div>
+                <div class="svc-card" onclick="navTo('growth','certificates')">
+                    <i class="fas fa-award" style="color:#9333EA;"></i>
+                    <div>
+                        <div class="t">شهادات الحفظ</div>
+                        <div class="s">إنجازاتك وشهادة باسمك</div>
                     </div>
                 </div>
             </div>
@@ -1469,6 +1497,99 @@
             <div style="height:100px;"></div>
         </div>
 
+        <div id="p-growth" class="page">
+            <div class="feat-card growth-card" id="growth-fasting">
+                <h2 class="feat-title">🌙 تقويم الصيام</h2>
+                <p class="feat-hint">خطط لأيام الصيام وعلّم على اللي صمته. دوس على اليوم عشان تغيّر حالته: مخطط ← صمته ← فاتني ← إلغاء. الأيام المقترحة للتنبيه والتشجيع، وبداية الشهور الهجرية الرسمية حسب رؤية الهلال في بلدك.</p>
+                <div id="fasting-summary" class="feat-summary"></div>
+                <div class="growth-toolbar">
+                    <button type="button" onclick="moveFastingMonth(-1)">الشهر اللي فات</button>
+                    <strong id="fasting-month-title">—</strong>
+                    <button type="button" onclick="moveFastingMonth(1)">الشهر الجاي</button>
+                </div>
+                <div class="fasting-weekdays" aria-hidden="true"><span>الأحد</span><span>الاثنين</span><span>الثلاثاء</span><span>الأربعاء</span><span>الخميس</span><span>الجمعة</span><span>السبت</span></div>
+                <div id="fasting-calendar" class="fasting-calendar"></div>
+                <div class="growth-legend">
+                    <span><i class="legend-dot planned"></i>مخطط</span>
+                    <span><i class="legend-dot fasted"></i>صمته</span>
+                    <span><i class="legend-dot missed"></i>فاتني</span>
+                    <span><i class="legend-dot suggested"></i>يوم مقترح</span>
+                </div>
+                <div id="fasting-next" class="growth-note"></div>
+                <div class="growth-qada">
+                    <div><strong>أيام قضاء عليّ</strong><small>سجّل عدد الأيام اللي عليك قضاءها، وقلّله لما تصوم يوم قضاء.</small></div>
+                    <div class="growth-counter">
+                        <button type="button" onclick="changeFastingQada(1)" aria-label="زود يوم قضاء">+</button>
+                        <strong id="fasting-qada-count">0</strong>
+                        <button type="button" onclick="changeFastingQada(-1)" aria-label="قلل يوم قضاء">−</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="feat-card growth-card" id="growth-weekly-azkar">
+                <h2 class="feat-title">📿 متابعة أذكارك الأسبوعية</h2>
+                <p class="feat-hint">دي أرقامك الحقيقية من السبحة والأذكار اللي علّمت عليها في التطبيق، آخر ٧ أيام مقارنة بالـ٧ اللي قبلهم.</p>
+                <div id="weekly-azkar-summary" class="feat-summary"></div>
+                <div id="weekly-azkar-days" class="weekly-azkar-days"></div>
+                <div class="growth-goal-row">
+                    <label for="weekly-azkar-goal">هدفك في ٧ أيام</label>
+                    <select id="weekly-azkar-goal" onchange="saveWeeklyAzkarGoal(this.value)">
+                        <option value="500">500 ذكر</option>
+                        <option value="1000">1000 ذكر</option>
+                        <option value="3000">3000 ذكر</option>
+                        <option value="5000">5000 ذكر</option>
+                        <option value="10000">10000 ذكر</option>
+                    </select>
+                </div>
+                <div class="growth-progress"><span id="weekly-azkar-progress-bar"></span></div>
+                <div id="weekly-azkar-note" class="growth-note"></div>
+                <div class="growth-actions">
+                    <button type="button" onclick="navTo('azkar')">افتح الأذكار</button>
+                    <button type="button" onclick="navTo('dhikr')">افتح السبحة</button>
+                </div>
+            </div>
+
+            <div class="feat-card growth-card" id="growth-reading-challenge">
+                <h2 class="feat-title">🏆 تحدي القراءة</h2>
+                <p class="feat-hint">اختار هدف صفحات ومدة، والتطبيق هيحسب تقدمك من الصفحات اللي فتحتها وقرأتها فعلاً في المصحف أو الأجزاء بعد بداية التحدي.</p>
+                <div id="reading-challenge-summary" class="feat-summary"></div>
+                <div class="growth-progress"><span id="reading-challenge-progress-bar"></span></div>
+                <div id="reading-challenge-note" class="growth-note"></div>
+                <div class="challenge-presets">
+                    <button type="button" onclick="startReadingChallenge(7,70)">٧ أيام<br><strong>٧٠ صفحة</strong></button>
+                    <button type="button" onclick="startReadingChallenge(30,604)">٣٠ يوم<br><strong>ختمة ٦٠٤ صفحة</strong></button>
+                    <button type="button" onclick="startReadingChallenge(14,140)">١٤ يوم<br><strong>١٤٠ صفحة</strong></button>
+                </div>
+                <div class="feat-grid challenge-custom">
+                    <label>مدة مخصصة (يوم)<input id="challenge-days" type="number" min="1" max="365" inputmode="numeric" value="7"></label>
+                    <label>هدف الصفحات<input id="challenge-pages" type="number" min="1" max="10000" inputmode="numeric" value="70"></label>
+                </div>
+                <div class="growth-actions">
+                    <button type="button" class="growth-primary" onclick="startCustomReadingChallenge()">ابدأ التحدي المخصص</button>
+                    <button type="button" onclick="navTo('read')">اقرأ دلوقتي</button>
+                    <button type="button" class="growth-danger" onclick="endReadingChallenge()">إنهاء التحدي الحالي</button>
+                </div>
+            </div>
+
+            <div class="feat-card growth-card" id="growth-certificates">
+                <h2 class="feat-title">🎓 شهادات الحفظ</h2>
+                <p class="feat-hint">شهادات تحفيزية بإنجازك في قسم الحفظ والتسميع. دي مش إجازة ولا شهادة رسمية، لكنها توثيق جميل لتقدمك تقدر تنزّله أو تشاركه.</p>
+                <div id="certificate-summary" class="feat-summary"></div>
+                <div id="certificate-milestones" class="certificate-milestones"></div>
+                <div class="feat-grid certificate-form">
+                    <label>اسمك على الشهادة<input id="certificate-name" type="text" maxlength="60" placeholder="اكتب اسمك" oninput="saveCertificateName(this.value)"></label>
+                    <label>الإنجاز<select id="certificate-achievement"></select></label>
+                </div>
+                <div class="growth-actions">
+                    <button type="button" class="growth-primary" onclick="downloadHifzCertificate()">تنزيل الشهادة صورة</button>
+                    <button type="button" onclick="shareHifzCertificate()">مشاركة الشهادة</button>
+                    <button type="button" onclick="navTo('hifz')">كمّل حفظك</button>
+                </div>
+                <div id="certificate-note" class="growth-note"></div>
+            </div>
+            <div style="height:100px;"></div>
+        </div>
+
         <div id="p-settings" class="page">
             <div class="settings-hero">
                 <div class="settings-hero-icon"><i class="fas fa-sliders-h"></i></div>
@@ -2100,7 +2221,7 @@
     <audio id="adhan-audio" preload="none"></audio>
     <audio id="silent-audio" preload="none" loop src="data:audio/mp3;base64,//NExAAAAANIAAAAAExBTUUzLjEwMKqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq"></audio>
 
-    <script src="app.js?v=55" defer></script>
+    <script src="app.js?v=57" defer></script>
 </body>
 
 </html>
