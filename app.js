@@ -3285,6 +3285,13 @@ function incrementDhikr() {
     App.dhikr[type].total++;
     App.dhikr[type].history[today]++;
 
+    // Update the big circle immediately, before anything that could
+    // throw (the every-100 encouragement notification throws on
+    // Android Chrome, which used to leave the circle at 99 while
+    // the daily-target line already showed 100).
+    const dhikrCountEl = document.getElementById('dhikr-count');
+    if (dhikrCountEl) dhikrCountEl.innerText = App.dhikr[type].history[today];
+
     // Save to localStorage immediately so subsequent functions read fresh data
     localStorage.setItem('dhikr_v2', JSON.stringify(App.dhikr));
 
@@ -3313,9 +3320,10 @@ function incrementDhikr() {
     tasbihVibrate(App.dhikr[type].history[today]);
     updateTasbihTargetUI();
 
-    // Show encouragement message every 100 times
+    // Show encouragement message every 100 times. Never let it
+    // break the counter update that follows.
     if (App.dhikr[type].history[today] % 100 === 0) {
-        showEncouragement();
+        try { showEncouragement(); } catch (e) { /* encouragement only */ }
     }
 
     loadDhikrStats();
@@ -3545,13 +3553,10 @@ function showEncouragement() {
     ];
 
     const message = encouragements[Math.floor(Math.random() * encouragements.length)];
-    if (Notification.permission === 'granted') {
-        new Notification('تطبيق النور — تهانينا! 🎉', {
-            body: message,
-            icon: 'icon.png',
-            badge: 'icon.png'
-        });
-    }
+    // The Notification constructor throws on Android Chrome
+    // ("Illegal constructor"), so show the encouragement inside
+    // the app instead of as a system notification.
+    if (typeof showToast === 'function') showToast('🎉 ' + message, 3500);
 }
 
 // Add Custom Dhikr
