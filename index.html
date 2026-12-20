@@ -3,7 +3,7 @@
 
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="description" content="تطبيق النور الشامل: قرآن، استماع، أذكار، مواقيت، قبلة">
     <title>تطبيق النور - الإصدار الذهبي</title>
     <meta name="theme-color" content="#047857">
@@ -25,7 +25,7 @@
             window.__deferredInstallPrompt = event;
         });
     </script>
-    <link rel="stylesheet" href="style.css?v=27">
+    <link rel="stylesheet" href="style.css?v=28">
 </head>
 
 <body>
@@ -453,9 +453,8 @@
                     <i class="fas fa-microphone"></i>
                 </button>
                 <input type="text" id="quran-search" placeholder="ابحث: سورة، آية، صفحة 604، الجزء 30، البقرة 255..." onkeyup="searchQuran()">
-                <button type="button" id="clear-quran-search" onclick="clearQuranSearch()" title="مسح البحث"
-                    aria-label="مسح البحث"
-                    style="position:absolute; left:6px; top:50%; transform:translateY(-50%); width:34px; height:34px; border:none; background:transparent; color:var(--text-sec); cursor:pointer; display:none;">
+                <button type="button" class="mushaf-clear-btn" id="clear-quran-search" onclick="clearQuranSearch()"
+                    title="مسح البحث" aria-label="مسح البحث" style="display:none;">
                     <i class="fas fa-times"></i>
                 </button>
             </div>
@@ -1700,7 +1699,7 @@
     <audio id="adhan-audio" preload="none"></audio>
     <audio id="silent-audio" preload="none" loop src="data:audio/mp3;base64,//NExAAAAANIAAAAAExBTUUzLjEwMKqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq"></audio>
 
-    <script src="app.js?v=27" defer></script>
+    <script src="app.js?v=28" defer></script>
 </body>
 
 </html>

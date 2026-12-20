@@ -342,7 +342,7 @@ const ensureHtml2Canvas = () => (typeof html2canvas !== 'undefined')
     ? Promise.resolve() : loadScriptOnce('https://html2canvas.hertzen.com/dist/html2canvas.min.js');
 // Full mushaf data (1.38MB) loads only when reading/searching/juz is opened.
 const ensureQuranData = () => (typeof QURAN_DATA !== 'undefined')
-    ? Promise.resolve() : loadScriptOnce('quran_data.js?v=27');
+    ? Promise.resolve() : loadScriptOnce('quran_data.js?v=28');
 
 // --- ALADHAN API: prayer times, Hijri dates, occasions, imsakiya ---
 // One explicit calendar method everywhere (Umm al-Qura, UAQ) so the home
@@ -3908,7 +3908,7 @@ function searchQuran() {
     const contentDiv = document.getElementById('quran-content');
 
     if (rawTerm) {
-        if (clearBtn) clearBtn.style.display = 'block';
+        if (clearBtn) clearBtn.style.display = 'grid';
     } else {
         if (clearBtn) clearBtn.style.display = 'none';
         const currentSurah = document.getElementById('surah-select-read').value;
@@ -4265,7 +4265,7 @@ function startQuranVoiceSearch() {
         transcript = transcript.trim();
         if (!transcript) return;
         if (input) input.value = transcript;
-        if (clearBtn) clearBtn.style.display = 'block';
+        if (clearBtn) clearBtn.style.display = 'grid';
         // Final words: search all ayahs right away, no extra tap
         if (isFinal) searchQuranText(transcript);
     };

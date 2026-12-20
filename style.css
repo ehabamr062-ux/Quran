@@ -3261,3 +3261,16 @@ body.reading-mode #p-read {
 .quiz-dot.skipped{background:#FEF3C7;border-color:#D97706;color:#92400E}
 .quiz-skip-btn{width:100%;margin-top:14px;padding:13px 8px;border-radius:13px;border:1.5px solid #D97706;background:#FFFBEB;color:#92400E;font-family:'Cairo';font-weight:bold;font-size:1rem;cursor:pointer}
 .quiz-skip-btn:disabled{opacity:.55;cursor:default}
+
+/* ===== v28: phone viewport + mushaf search buttons centered in the box ===== */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{min-height:100dvh;padding-bottom:calc(104px + env(safe-area-inset-bottom,0px))}
+.container{width:100%;box-sizing:border-box;padding-left:max(12px,env(safe-area-inset-left,0px));padding-right:max(12px,env(safe-area-inset-right,0px))}
+.nav-bar{bottom:calc(10px + env(safe-area-inset-bottom,0px));left:max(10px,env(safe-area-inset-left,0px));right:max(10px,env(safe-area-inset-right,0px))}
+.mushaf-search-wrap{height:48px}
+.mushaf-search-wrap input{height:48px;margin:0;padding:0 48px;font-size:16px;line-height:normal}
+.mushaf-voice-btn,.mushaf-clear-btn{position:absolute;top:50%;width:40px;height:40px;margin:0;padding:0;border:none;border-radius:50%;background:transparent;display:grid;place-items:center;line-height:1;transform:translateY(-50%);box-sizing:border-box;cursor:pointer;z-index:2;-webkit-tap-highlight-color:transparent}
+.mushaf-voice-btn{right:4px;color:#047857;font-size:1.05rem}
+.mushaf-clear-btn{left:4px;color:var(--text-sec);font-size:1rem}
+.mushaf-voice-btn:active,.mushaf-clear-btn:active{transform:translateY(-50%) scale(.94)}
+.mushaf-voice-btn i,.mushaf-clear-btn i{display:block;line-height:1;pointer-events:none}
