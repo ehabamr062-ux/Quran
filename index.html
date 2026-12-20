@@ -42,7 +42,7 @@
             window.__deferredInstallPrompt = event;
         });
     </script>
-    <link rel="stylesheet" href="style.css?v=54">
+    <link rel="stylesheet" href="style.css?v=55">
 </head>
 
 <body>
@@ -500,6 +500,27 @@
                     <div>
                         <div class="t">الرقية الشرعية</div>
                         <div class="s">حصّن نفسك وأهلك</div>
+                    </div>
+                </div>
+                <div class="svc-card" onclick="navTo('prayertracker')">
+                    <i class="fas fa-mosque" style="color:#047857;"></i>
+                    <div>
+                        <div class="t">متابعة الصلوات</div>
+                        <div class="s">علّم على صلواتك الخمس</div>
+                    </div>
+                </div>
+                <div class="svc-card" onclick="navTo('zakat')">
+                    <i class="fas fa-hand-holding-heart" style="color:#B45309;"></i>
+                    <div>
+                        <div class="t">حاسبة الزكاة</div>
+                        <div class="s">احسب زكاة مالك ودهبك</div>
+                    </div>
+                </div>
+                <div class="svc-card" onclick="navTo('duas')">
+                    <i class="fas fa-note-sticky" style="color:#7C3AED;"></i>
+                    <div>
+                        <div class="t">مفكرة أدعيتي</div>
+                        <div class="s">اكتب دعاءك وتابعه</div>
                     </div>
                 </div>
             </div>
@@ -1404,6 +1425,50 @@
             <div style="height:100px;"></div>
         </div>
 
+        <div id="p-prayertracker" class="page">
+            <div class="feat-card">
+                <h2 class="feat-title">🕌 متابعة الصلوات الخمس</h2>
+                <p class="feat-hint">دوس على الصلاة كل مرة عشان تغيّر حالتها: لسه ما صلّيتهاش ← صلّيتها ← جماعة ← قضاء، وبعدين ترجع من الأول. تعليمك بيتحفظ على جهازك بس.</p>
+                <div id="pt-summary" class="feat-summary"></div>
+                <div id="pt-list" class="pt-list"></div>
+                <div class="feat-subtitle">آخر ٧ أيام</div>
+                <div id="pt-week" class="pt-week"></div>
+            </div>
+            <div style="height:100px;"></div>
+        </div>
+
+        <div id="p-zakat" class="page">
+            <div class="feat-card">
+                <h2 class="feat-title">🤲 حاسبة الزكاة</h2>
+                <p class="feat-hint">املأ اللي عندك وسيب الباقي فاضي. النصاب ٨٥ جرام دهب، والزكاة ٢٫٥٪ لو مالك بلغ النصاب وعدّى عليه حول كامل. دي حسبة تقديرية للمساعدة، والحالات الخاصة اسأل فيها أهل العلم.</p>
+                <div class="feat-grid">
+                    <label>فلوس وكاش وبنك (جنيه)<input id="zk-cash" type="number" min="0" inputmode="decimal" oninput="calcZakat()"></label>
+                    <label>دهب عندك (جرام)<input id="zk-gold-g" type="number" min="0" inputmode="decimal" oninput="calcZakat()"></label>
+                    <label>سعر جرام الدهب عيار ٢١ النهاردة (جنيه)<input id="zk-gold-price" type="number" min="0" inputmode="decimal" oninput="calcZakat()"></label>
+                    <label>فضة عندك (جرام)<input id="zk-silver-g" type="number" min="0" inputmode="decimal" oninput="calcZakat()"></label>
+                    <label>سعر جرام الفضة (جنيه)<input id="zk-silver-price" type="number" min="0" inputmode="decimal" oninput="calcZakat()"></label>
+                    <label>بضاعة تجارة بسعر البيع (جنيه)<input id="zk-trade" type="number" min="0" inputmode="decimal" oninput="calcZakat()"></label>
+                    <label>ديون عليك تُخصم (جنيه)<input id="zk-debts" type="number" min="0" inputmode="decimal" oninput="calcZakat()"></label>
+                </div>
+                <div id="zk-result" class="feat-summary"></div>
+            </div>
+            <div style="height:100px;"></div>
+        </div>
+
+        <div id="p-duas" class="page">
+            <div class="feat-card">
+                <h2 class="feat-title">📝 مفكرة أدعيتي</h2>
+                <p class="feat-hint">اكتب دعاءك هنا عشان ما تنساهوش، ولما ربنا يكرمك بيه علّم عليه «استُجيب». أدعيتك محفوظة على جهازك بس وداخلة في النسخة الاحتياطية.</p>
+                <div class="dua-add-row">
+                    <input id="dua-input" type="text" maxlength="300" placeholder="اكتب دعاءك هنا...">
+                    <button type="button" onclick="addDua()">أضف</button>
+                </div>
+                <div id="dua-summary" class="feat-summary"></div>
+                <div id="dua-list"></div>
+            </div>
+            <div style="height:100px;"></div>
+        </div>
+
         <div id="p-settings" class="page">
             <div class="settings-hero">
                 <div class="settings-hero-icon"><i class="fas fa-sliders-h"></i></div>
@@ -2035,7 +2100,7 @@
     <audio id="adhan-audio" preload="none"></audio>
     <audio id="silent-audio" preload="none" loop src="data:audio/mp3;base64,//NExAAAAANIAAAAAExBTUUzLjEwMKqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq"></audio>
 
-    <script src="app.js?v=54" defer></script>
+    <script src="app.js?v=55" defer></script>
 </body>
 
 </html>

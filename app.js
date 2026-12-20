@@ -1397,7 +1397,7 @@ function initApp() {
 
 // --- NAVIGATION ---
 function navTo(id, pushHistory = true) {
-    const allowedPages = ['home','read','listen','azkar','dhikr','stories','qibla','names','hadith','juz','imsakiya','calendar','quiz','ramadan_duas','radio','greeting','settings','hifz','widget'];
+    const allowedPages = ['home','read','listen','azkar','dhikr','stories','qibla','names','hadith','juz','imsakiya','calendar','quiz','ramadan_duas','radio','greeting','settings','hifz','widget','prayertracker','zakat','duas'];
     if (!allowedPages.includes(id)) id = 'home';
     window.scrollTo(0, 0);
     localStorage.setItem('last_active_page', id);
@@ -1417,7 +1417,7 @@ function navTo(id, pushHistory = true) {
     if (id === 'read' && typeof refreshTafseerOfflineStatus === 'function') refreshTafseerOfflineStatus();
     if (id === 'qibla') { updateQiblaInfo(compassHeading); refreshQiblaLocation(); }
     document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('active'));
-    const idx = ['home', 'read', 'azkar', 'dhikr', 'qibla', 'settings'].indexOf(id === 'hadith' || id === 'names' || id === 'listen' || id === 'calendar' || id === 'stories' || id === 'quiz' || id === 'juz' || id === 'imsakiya' || id === 'ramadan_duas' || id === 'hifz' || id === 'radio' || id === 'greeting' || id === 'widget' ? 'home' : id);
+    const idx = ['home', 'read', 'azkar', 'dhikr', 'qibla', 'settings'].indexOf(id === 'hadith' || id === 'names' || id === 'listen' || id === 'calendar' || id === 'stories' || id === 'quiz' || id === 'juz' || id === 'imsakiya' || id === 'ramadan_duas' || id === 'hifz' || id === 'radio' || id === 'greeting' || id === 'widget' || id === 'prayertracker' || id === 'zakat' || id === 'duas' ? 'home' : id);
     if (idx > -1) document.querySelectorAll('.nav-item')[idx].classList.add('active');
 
     const backBtn = document.getElementById('back-btn');
@@ -1430,6 +1430,9 @@ function navTo(id, pushHistory = true) {
     if (id === 'home') { updateHomeDhikrCounter(); updateContinueReadingCard(); if (typeof renderReadingStats === 'function') renderReadingStats(); }
     if (id === 'listen' && typeof refreshAudioOfflineStatus === 'function') refreshAudioOfflineStatus();
     if (id === 'widget' && typeof updatePrayerWidget === 'function') updatePrayerWidget();
+    if (id === 'prayertracker') renderPrayerTracker();
+    if (id === 'zakat') initZakat();
+    if (id === 'duas') renderDuas();
     if (id === 'settings') {
         renderBookmarkHistory();
         if (typeof updateBackupMeta === 'function') updateBackupMeta();
@@ -5740,6 +5743,7 @@ const BACKUP_ALLOWED_KEYS = new Set([
     'hijri_adj', 'khatma_mode_advanced', 'khatma_today_checks', 'khatma_plan_v2',
     'hifz_state', 'hifz_progress', 'hifz_review_queue', 'reading_stats_v1',
     'tasbih_settings_v1', 'ramadan_plan_v1', 'azkar_audio_rate',
+    'prayer_tracker_v1', 'zakat_inputs_v1', 'dua_journal_v1',
     'tafseer_offline_progress', 'last_active_page',
     'last_backup_at', 'last_reached_level', 'playback_speed', 'prayer_method',
     'manual_city', 'prayer_alert_settings', 'prayer_school', 'pre_notify', 'quran_font_size', 'repeat_surah',
@@ -11151,3 +11155,166 @@ document.addEventListener('DOMContentLoaded', () => {
     if (rateEl) rateEl.value = String(azkarAudioRate());
     renderRamadanPlan();
 });
+
+
+// --- PRAYER TRACKER / ZAKAT / DUA JOURNAL (v55) ---
+const PT_PRAYERS = [['fajr','الفجر'],['dhuhr','الظهر'],['asr','العصر'],['maghrib','المغرب'],['isha','العشاء']];
+const PT_STATES = ['','done','jamaah','qada'];
+const PT_LABELS = { '':'لسه', done:'صلّيتها ✓', jamaah:'جماعة ✓✓', qada:'قضاء' };
+function ptDateKey(d) {
+    const x = d ? new Date(d) : new Date();
+    return x.getFullYear() + '-' + String(x.getMonth()+1).padStart(2,'0') + '-' + String(x.getDate()).padStart(2,'0');
+}
+function ptLoad() {
+    try { const v = JSON.parse(localStorage.getItem('prayer_tracker_v1')); return (v && typeof v === 'object' && !Array.isArray(v)) ? v : {}; }
+    catch (e) { return {}; }
+}
+function ptDayCount(day) {
+    if (!day || typeof day !== 'object') return 0;
+    return PT_PRAYERS.filter(([k]) => PT_STATES.slice(1).includes(day[k])).length;
+}
+function ptStreak(data, todayKey) {
+    let streak = 0;
+    const d = new Date(todayKey + 'T12:00:00');
+    if (ptDayCount(data[ptDateKey(d)]) < 5) d.setDate(d.getDate() - 1);
+    while (ptDayCount(data[ptDateKey(d)]) === 5) { streak++; d.setDate(d.getDate() - 1); }
+    return streak;
+}
+function ptMonthPercent(data, todayKey) {
+    const now = new Date(todayKey + 'T12:00:00');
+    let done = 0;
+    for (let day = 1; day <= now.getDate(); day++) {
+        const key = ptDateKey(new Date(now.getFullYear(), now.getMonth(), day));
+        done += ptDayCount(data[key]);
+    }
+    return Math.round(done / (now.getDate() * 5) * 100);
+}
+function cyclePrayer(key) {
+    if (!PT_PRAYERS.some(([k]) => k === key)) return;
+    const data = ptLoad();
+    const today = ptDateKey();
+    if (!data[today] || typeof data[today] !== 'object') data[today] = {};
+    const cur = PT_STATES.includes(data[today][key]) ? data[today][key] : '';
+    const next = PT_STATES[(PT_STATES.indexOf(cur) + 1) % PT_STATES.length];
+    if (next) data[today][key] = next; else delete data[today][key];
+    // keep at most ~2 years of days
+    const keys = Object.keys(data).sort();
+    while (keys.length > 730) delete data[keys.shift()];
+    try { localStorage.setItem('prayer_tracker_v1', JSON.stringify(data)); } catch (e) {}
+    renderPrayerTracker();
+}
+function renderPrayerTracker() {
+    const list = document.getElementById('pt-list');
+    if (!list) return;
+    const data = ptLoad();
+    const today = ptDateKey();
+    const day = data[today] || {};
+    const count = ptDayCount(day);
+    const summary = document.getElementById('pt-summary');
+    if (summary) summary.textContent = count === 5
+        ? `ما شاء الله، خلّصت صلوات النهاردة الخمسة 🎉 سلسلة الأيام الكاملة: ${ptStreak(data, today).toLocaleString('ar-EG')} يوم. نسبة الشهر ده: ${ptMonthPercent(data, today).toLocaleString('ar-EG')}٪.`
+        : `صلّيت النهاردة ${count.toLocaleString('ar-EG')} من ٥. سلسلة الأيام الكاملة: ${ptStreak(data, today).toLocaleString('ar-EG')} يوم. نسبة الشهر ده: ${ptMonthPercent(data, today).toLocaleString('ar-EG')}٪.`;
+    list.innerHTML = PT_PRAYERS.map(([k, name]) => {
+        const st = PT_STATES.includes(day[k]) ? day[k] : '';
+        return `<button type="button" class="pt-row pt-${st || 'none'}" onclick="cyclePrayer('${k}')"><span>${name}</span><span class="pt-state">${PT_LABELS[st]}</span></button>`;
+    }).join('');
+    const week = document.getElementById('pt-week');
+    if (week) {
+        const days = ['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
+        let html = '';
+        for (let i = 6; i >= 0; i--) {
+            const d = new Date(); d.setDate(d.getDate() - i);
+            const c = ptDayCount(data[ptDateKey(d)]);
+            html += `<div class="pt-day${c === 5 ? ' full' : ''}"><small>${i === 0 ? 'النهاردة' : days[d.getDay()]}</small><strong>${c.toLocaleString('ar-EG')}/٥</strong></div>`;
+        }
+        week.innerHTML = html;
+    }
+}
+
+// Zakat: nisab = 85g gold (fallback 595g silver), rate 2.5%
+function zakatCalc(v) {
+    const n = x => { const f = parseFloat(x); return Number.isFinite(f) && f > 0 ? f : 0; };
+    const cash = n(v.cash), goldG = n(v.goldG), goldPrice = n(v.goldPrice);
+    const silverG = n(v.silverG), silverPrice = n(v.silverPrice);
+    const trade = n(v.trade), debts = n(v.debts);
+    const goldValue = goldG * goldPrice;
+    const silverValue = silverG * silverPrice;
+    const total = Math.max(0, cash + goldValue + silverValue + trade - debts);
+    const nisab = goldPrice > 0 ? 85 * goldPrice : (silverPrice > 0 ? 595 * silverPrice : 0);
+    const due = nisab > 0 && total >= nisab;
+    return { cash, goldValue, silverValue, trade, debts, total, nisab, due, zakat: due ? total * 0.025 : 0 };
+}
+const ZK_FIELDS = [['zk-cash','cash'],['zk-gold-g','goldG'],['zk-gold-price','goldPrice'],['zk-silver-g','silverG'],['zk-silver-price','silverPrice'],['zk-trade','trade'],['zk-debts','debts']];
+function initZakat() {
+    let saved = {};
+    try { saved = JSON.parse(localStorage.getItem('zakat_inputs_v1')) || {}; } catch (e) {}
+    ZK_FIELDS.forEach(([id, key]) => {
+        const el = document.getElementById(id);
+        if (el && saved[key] !== undefined && saved[key] !== '') el.value = saved[key];
+    });
+    calcZakat();
+}
+function calcZakat() {
+    const box = document.getElementById('zk-result');
+    if (!box) return;
+    const values = {};
+    ZK_FIELDS.forEach(([id, key]) => { const el = document.getElementById(id); values[key] = el ? el.value : ''; });
+    try { localStorage.setItem('zakat_inputs_v1', JSON.stringify(values)); } catch (e) {}
+    const r = zakatCalc(values);
+    const fmt = x => Math.round(x).toLocaleString('ar-EG') + ' جنيه';
+    if (!r.nisab) {
+        box.textContent = 'اكتب سعر جرام الدهب النهاردة عشان نحسب النصاب، وبعدها هنقولك الزكاة كام بالظبط.';
+        return;
+    }
+    box.innerHTML = `مالك اللي عليه زكاة: <strong>${fmt(r.total)}</strong><br>` +
+        `النصاب (٨٥ جرام دهب): ${fmt(r.nisab)}<br>` +
+        (r.due
+            ? `زكاتك: <strong>${fmt(r.zakat)}</strong> (٢٫٥٪) — تقبل الله منك 🤲`
+            : 'مالك لسه ما بلغش النصاب، فمفيش زكاة واجبة عليك دلوقتي. الصدقة بابها مفتوح دايماً 🤲');
+}
+
+// Dua journal
+function duaLoad() {
+    try { const v = JSON.parse(localStorage.getItem('dua_journal_v1')); return Array.isArray(v) ? v.filter(d => d && typeof d.text === 'string') : []; }
+    catch (e) { return []; }
+}
+function duaSave(list) { try { localStorage.setItem('dua_journal_v1', JSON.stringify(list.slice(0, 200))); } catch (e) {} }
+function addDua() {
+    const input = document.getElementById('dua-input');
+    const text = input ? input.value.trim().slice(0, 300) : '';
+    if (!text) return;
+    const list = duaLoad();
+    list.unshift({ id: Date.now() + '-' + Math.random().toString(36).slice(2, 7), text, answered: false, at: new Date().toISOString() });
+    duaSave(list);
+    if (input) input.value = '';
+    renderDuas();
+}
+function toggleDua(id) {
+    const list = duaLoad();
+    const d = list.find(x => x.id === id);
+    if (d) d.answered = !d.answered;
+    duaSave(list); renderDuas();
+}
+function deleteDua(id) {
+    duaSave(duaLoad().filter(x => x.id !== id));
+    renderDuas();
+}
+function renderDuas() {
+    const box = document.getElementById('dua-list');
+    if (!box) return;
+    const list = duaLoad();
+    const answered = list.filter(d => d.answered).length;
+    const summary = document.getElementById('dua-summary');
+    if (summary) summary.textContent = list.length
+        ? `عندك ${list.length.toLocaleString('ar-EG')} دعاء، استُجيب منهم ${answered.toLocaleString('ar-EG')} بفضل الله 🤲`
+        : 'لسه ما كتبتش أدعية. اكتب أول دعاء من قلبك فوق.';
+    box.innerHTML = list.map(d => `
+        <div class="dua-item${d.answered ? ' answered' : ''}">
+            <div class="dua-text">${escapeHtml(d.text)}</div>
+            <div class="dua-actions">
+                <button type="button" onclick="toggleDua('${escapeHtml(d.id)}')">${d.answered ? 'رجّعه لسه بدعي بيه' : 'استُجيب بفضل الله ✓'}</button>
+                <button type="button" class="dua-del" onclick="deleteDua('${escapeHtml(d.id)}')">حذف</button>
+            </div>
+        </div>`).join('');
+}
+
