@@ -243,11 +243,11 @@ const ensureHtml2Canvas = () => (typeof html2canvas !== 'undefined')
 const ensureMomentHijri = async () => {
     if (typeof moment !== 'undefined' && moment.fn && moment.fn.iMonth) return;
     await loadScriptOnce('https://cdnjs.cloudflare.com/ajax/libs/moment.js/2.29.4/moment.min.js');
-    await loadScriptOnce('https://cdnjs.cloudflare.com/ajax/libs/moment-hijri/2.1.2/moment-hijri.min.js');
+    await loadScriptOnce('https://cdn.jsdelivr.net/npm/moment-hijri@2.1.2/moment-hijri.js');
 };
 // Full mushaf data (1.38MB) loads only when reading/searching/juz is opened.
 const ensureQuranData = () => (typeof QURAN_DATA !== 'undefined')
-    ? Promise.resolve() : loadScriptOnce('quran_data.js?v=6');
+    ? Promise.resolve() : loadScriptOnce('quran_data.js?v=9');
 
 // --- STATE ---
 const App = {
@@ -279,7 +279,7 @@ function initQuiz() {
 const recitersList = [
     { name: "خالد الجليل", url: "https://server10.mp3quran.net/jleel/" },
     { name: "مشاري العفاسي", url: "https://server8.mp3quran.net/afs/" },
-    { name: "عبدالباسط عبدالصمد (مجود)", url: "https://server11.mp3quran.net/basit_mojawad/" },
+    { name: "عبدالباسط عبدالصمد (مجود)", url: "https://cdn.mp3quran.net/audio/abdulbasit-abdulsamad/r1/" },
     { name: "عبدالباسط عبدالصمد (مرتل)", url: "https://server7.mp3quran.net/basit/" },
     { name: "ماهر المعيقلي", url: "https://server12.mp3quran.net/maher/" },
     { name: "سعد الغامدي", url: "https://server7.mp3quran.net/s_gmd/" },
@@ -292,7 +292,7 @@ const recitersList = [
     { name: "فارس عباد", url: "https://server8.mp3quran.net/frs_a/" },
     { name: "إدريس أبكر", url: "https://server6.mp3quran.net/abkr/" },
     { name: "هزاع البلوشي", url: "https://server11.mp3quran.net/hazza/" },
-    { name: "وديع اليمني", url: "https://server7.mp3quran.net/wadi/" }
+    { name: "وديع اليمني", url: "https://cdn.mp3quran.net/audio/wadee-yamani/r1/" }
 ];
 
 function initLists() {
@@ -654,7 +654,8 @@ function initStories() {
 
 function initApp() {
     // Load saved theme (Defaults to royal_blue Royal Blue at user request)
-    const savedTheme = localStorage.getItem('theme') || 'royal_blue';
+    if (!localStorage.getItem('design_v8')) { localStorage.setItem('theme', 'light'); localStorage.setItem('design_v8', '1'); }
+    const savedTheme = localStorage.getItem('theme') || 'light';
     changeTheme(savedTheme);
     document.getElementById('theme-select').value = savedTheme;
     renderThemeSelector();
@@ -678,6 +679,18 @@ function initApp() {
         toggleWakeLock();
     }
 
+    // Migrate saved broken audio URLs to working replacements
+    const brokenAudio = {
+        'https://download.tvquran.com/download/adhan/Al-Qatami.mp3': 'https://archive.org/download/Athan_Mawsoa_mp3/076-3.mp3',
+        'https://download.tvquran.com/download/adhan/M-Refat.mp3': 'https://archive.org/download/Athan_Mawsoa_mp3/026.mp3',
+        'https://server11.mp3quran.net/basit_mojawad/': 'https://cdn.mp3quran.net/audio/abdulbasit-abdulsamad/r1/',
+        'https://server7.mp3quran.net/wadi/': 'https://cdn.mp3quran.net/audio/wadee-yamani/r1/',
+        'https://server6.mp3quran.net/abdul_basit/': 'https://cdn.mp3quran.net/audio/abdulbasit-abdulsamad/r3/'
+    };
+    for (const key of ['adhan_voice', 'audio_reciter']) {
+        const v = localStorage.getItem(key);
+        if (v && brokenAudio[v]) localStorage.setItem(key, brokenAudio[v]);
+    }
     // Load adhan voice
     const savedAdhan = localStorage.getItem('adhan_voice') || 'https://www.islamcan.com/audio/adhan/azan1.mp3';
 
@@ -702,6 +715,8 @@ function initApp() {
     if (methodSel) methodSel.value = String(App.calcMethod);
     const schoolSel = document.getElementById('prayer-school-select');
     if (schoolSel) schoolSel.value = String(App.calcSchool);
+    const hijriAdjSel = document.getElementById('hijri-adj-select');
+    if (hijriAdjSel) hijriAdjSel.value = String(App.hijriAdj);
 
     // Load custom dhikr
     loadCustomDhikr();
@@ -713,6 +728,8 @@ function initApp() {
     initJuz();
     initDailyVerse();
     initLists();
+    loadAudioSettings();
+    initNotifier();
     initRamadanCountdown();
     initPrayerTimes();
     initAzkar();
@@ -724,12 +741,9 @@ function initApp() {
 
     // Audio Listeners
     App.audio.ontimeupdate = updateProgress;
-    App.audio.onended = () => changeTrack(1);
+    App.audio.onended = () => { if (App.audio.loop) return; if (App.autoNext !== false) changeTrack(1); else updatePlayIcon(false); };
     App.audio.onplay = () => updatePlayIcon(true);
     App.audio.onpause = () => updatePlayIcon(false);
-
-    // Show redirect prompt (Disabled at user request to start directly on home page)
-    // setTimeout(showRedirectPrompt, 1500);
 
     // Always open on home page
     navTo('home', false);
@@ -774,140 +788,6 @@ function initApp() {
     }, { passive: true });
 }
 
-// --- PROMPTS & ANNOUNCEMENTS ---
-function showRedirectPrompt() {
-    if (sessionStorage.getItem('redirect_shown')) return;
-    sessionStorage.setItem('redirect_shown', 'true');
-
-    const modal = document.createElement('div');
-    modal.style.cssText = `
-        position: fixed; top: 0; left: 0; width: 100%; height: 100%; 
-        background: rgba(0,0,0,0.6); z-index: 12000; 
-        display: flex; justify-content: center; align-items: center; 
-        backdrop-filter: blur(3px); animation: fadeIn 0.3s;
-    `;
-
-    modal.innerHTML = `
-        <div style="
-            background: var(--bg-card); 
-            border: 1px solid var(--primary); 
-            border-radius: 16px; 
-            padding: 25px; 
-            width: 85%; 
-            max-width: 350px; 
-            text-align: center; 
-            box-shadow: 0 10px 40px rgba(0,0,0,0.5);
-            animation: scaleUp 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
-        ">
-            <i class="fas fa-bell" style="font-size:2.5rem; color:var(--primary); margin-bottom:15px; animation: ring 2s infinite;"></i>
-            <h3 style="margin-bottom:10px; color:var(--primary);">تنبيه هام!</h3>
-            <p style="color:var(--text-main); margin-bottom:20px; line-height:1.6; font-size:1.1rem;">
-                تم إضافة مميزات حصرية جديدة للإصدار الذهبي.
-                <br><span style="color:var(--text-sec); font-size:0.9rem;">يرجى التوجه لقسم الإعدادات لاستعراضها فوراً.</span>
-            </p>
-            <button onclick="this.closest('div').parentElement.remove(); navTo('settings');" 
-                style="background:var(--primary); color:#000; width:100%; padding:12px; 
-                border-radius:10px; font-weight:bold; border:none; cursor:pointer; font-size:1rem;">
-                الذهاب للإعدادات الآن
-            </button>
-        </div>
-    `;
-    document.body.appendChild(modal);
-}
-
-function checkPromoVisibility() {
-    const count = parseInt(localStorage.getItem('promo_view_count') || '0');
-    const promoSection = document.getElementById('promo-section');
-    if (promoSection) {
-        if (count < 2) {
-            promoSection.style.display = 'block';
-        } else {
-            promoSection.style.display = 'none';
-        }
-    }
-}
-
-function showSettingsAnnouncement() {
-    let count = parseInt(localStorage.getItem('promo_view_count') || '0');
-    if (count >= 2) return;
-    if (document.getElementById('announcement-modal')) return;
-
-    count++;
-    localStorage.setItem('promo_view_count', count);
-    checkPromoVisibility();
-
-    const modal = document.createElement('div');
-    modal.id = 'announcement-modal';
-    modal.style.cssText = `
-        position: fixed; top: 0; left: 0; width: 100%; height: 100%; 
-        background: rgba(0,0,0,0.92); z-index: 13000; 
-        display: flex; justify-content: center; align-items: center; 
-        backdrop-filter: blur(10px); animation: fadeIn 0.5s;
-    `;
-
-    modal.innerHTML = `
-        <div style="
-            background: linear-gradient(135deg, #000000 0%, #1a1a1a 100%); 
-            border: 2px solid var(--primary); 
-            border-radius: 25px; 
-            padding: 40px 30px; 
-            width: 90%; 
-            max-width: 500px; 
-            text-align: center; 
-            box-shadow: 0 0 50px rgba(212, 175, 55, 0.5);
-            position: relative;
-            animation: slideUpFade 0.6s;
-        ">
-            <div style="position:absolute; top:20px; right:20px; color:rgba(255,255,255,0.3); font-size:0.8rem;">إعلان التحديثات (${count}/2)</div>
-            
-            <div style="width:80px; height:80px; background:var(--primary); border-radius:50%; margin:0 auto 20px; display:flex; align-items:center; justify-content:center; box-shadow:0 0 20px var(--primary);">
-                <i class="fas fa-crown" style="font-size:2.5rem; color:#000;"></i>
-            </div>
-
-            <h2 style="color:var(--primary); font-family:'Cairo'; font-size:1.8rem; margin-bottom:15px; text-transform:uppercase; letter-spacing:1px;">الإصدار الماسي</h2>
-            <p style="color:#fff; font-size:1.2rem; margin-bottom:30px;">
-                اكتشف الآن المميزات الجديدة التي تمت إضافتها خصيصاً لك اليوم!
-            </p>
-
-            <div style="text-align:right; background:rgba(255,255,255,0.05); padding:20px; border-radius:15px; margin-bottom:30px;">
-                <div style="margin-bottom:10px; font-size:1.1rem; color:#eee; display:flex; align-items:center;">
-                    <i class="fas fa-book-open" style="color:var(--primary); margin-left:10px;"></i> قصص الأنبياء كاملة + قراءة صوتية
-                </div>
-                <div style="margin-bottom:10px; font-size:1.1rem; color:#eee; display:flex; align-items:center;">
-                    <i class="fas fa-palette" style="color:var(--primary); margin-left:10px;"></i> ثيمات الياقوت والزمرد الجديدة
-                </div>
-                <div style="font-size:1.1rem; color:#eee; display:flex; align-items:center;">
-                    <i class="fas fa-rocket" style="color:var(--primary); margin-left:10px;"></i> تحسينات شاملة في الأداء والسرعة
-                </div>
-            </div>
-
-            <div style="font-size:3rem; font-weight:bold; color:var(--primary); margin-bottom:5px; font-family:monospace;" id="ad-timer">30</div>
-            <div style="font-size:0.9rem; color:#888; margin-bottom:25px;">ثانية للإغلاق التلقائي</div>
-
-            <button onclick="this.closest('#announcement-modal').remove()" 
-                style="background:transparent; border:1px solid rgba(255,255,255,0.2); color:#fff; 
-                padding:12px 30px; border-radius:30px; cursor:pointer; font-weight:bold; transition:0.3s;"
-                onmouseover="this.style.background='rgba(255,255,255,0.1)'"
-                onmouseout="this.style.background='transparent'">
-                إغلاق الإعلان
-            </button>
-        </div>
-    `;
-
-    document.body.appendChild(modal);
-
-    let timeLeft = 30;
-    const timerEl = modal.querySelector('#ad-timer');
-    const interval = setInterval(() => {
-        timeLeft--;
-        if (timerEl) timerEl.innerText = timeLeft;
-        if (timeLeft <= 0) {
-            clearInterval(interval);
-            if (document.body.contains(modal)) modal.remove();
-        }
-    }, 1000);
-}
-
 // --- NAVIGATION ---
 function navTo(id, pushHistory = true) {
     window.scrollTo(0, 0);
@@ -920,11 +800,9 @@ function navTo(id, pushHistory = true) {
     if (id === 'read' && App.pendingSurah) loadSurahText(App.pendingSurah, App.pendingAyah);
     if (id === 'calendar') initHijriCalendar();
     if (id === 'dhikr') loadDhikrStats();
-    if (id === 'settings') {
-        checkPromoVisibility();
-        // showSettingsAnnouncement is disabled to prevent annoying interstitial countdowns
-    }
-
+    if (id === 'greeting') initGreetingCard();
+    if (id === 'wallpapers') initWallpapers();
+    if (id === 'qibla') updateQiblaInfo();
     document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('active'));
     const idx = ['home', 'read', 'azkar', 'dhikr', 'qibla', 'settings'].indexOf(id === 'hadith' || id === 'names' || id === 'listen' || id === 'calendar' || id === 'stories' || id === 'quiz' || id === 'juz' || id === 'imsakiya' || id === 'ramadan_duas' || id === 'wallpapers' ? 'home' : id);
     if (idx > -1) document.querySelectorAll('.nav-item')[idx].classList.add('active');
@@ -1060,6 +938,8 @@ async function fetchPrayers() {
 
 function renderPrayers(data) {
     let timings = data.timings;
+    App.prayerTimes = timings;
+    if (typeof Notification !== 'undefined' && Notification.permission === 'granted') Notifier.schedulePrayerNotifications();
     const hijriStr = `${data.date.hijri.day} ${data.date.hijri.month.ar} ${data.date.hijri.year}`;
     const gregStr = data.date.readable;
 
@@ -1594,6 +1474,7 @@ function showAzkarCategories() {
 }
 
 function loadAzkar(type) {
+    App.currentAzkarCategory = type;
     const list = azkarDB[type] || [];
     const div = document.getElementById('azkar-container');
     if (!div) return;
@@ -1708,9 +1589,9 @@ function openSurahFromAzkar(title) {
 function saveAzkarProgress(azkarId, count) {
     const progress = JSON.parse(localStorage.getItem('azkar_progress')) || {};
     const today = new Date().toDateString();
-
+    const key = `${App.currentAzkarCategory || 'unknown'}:${azkarId}`;
     if (!progress[today]) progress[today] = {};
-    progress[today][azkarId] = count;
+    progress[today][key] = count;
 
     localStorage.setItem('azkar_progress', JSON.stringify(progress));
 }
@@ -1721,8 +1602,11 @@ function loadAzkarProgress(category) {
     const today = new Date().toDateString();
     const todayProgress = progress[today] || {};
 
-    Object.keys(todayProgress).forEach(azkarId => {
-        const count = todayProgress[azkarId];
+    Object.keys(todayProgress).forEach(fullKey => {
+        const prefix = category + ':';
+        if (!fullKey.startsWith(prefix)) return;
+        const azkarId = fullKey.slice(prefix.length);
+        const count = todayProgress[fullKey];
         const countEl = document.getElementById(`zcount-${azkarId}`);
         const barEl = document.getElementById(`zbar-${azkarId}`);
         const cardEl = document.getElementById(`zcard-${azkarId}`);
@@ -1793,14 +1677,12 @@ function incrementDhikr() {
 }
 
 async function loadDhikrStats() {
-    try { await ensureChart(); } catch (e) { return; }
     const type = document.getElementById('dhikr-type').value;
     const today = new Date().toDateString();
-
-    // Update counter for selected type
     const typeData = App.dhikr[type];
     const dhikrCountEl = document.getElementById('dhikr-count');
     if (dhikrCountEl) dhikrCountEl.innerText = typeData?.history[today] || 0;
+    try { await ensureChart(); } catch (e) { return; }
 
     // Chart: Show TOTAL daily activity (All types combined)
     const chartEl = document.getElementById('dhikrChart');
@@ -2420,7 +2302,7 @@ const Notifier = {
 
     // ── جدولة إشعار ────────────────────────────────────────────
     async schedule(id, title, body, fireAt, opts = {}) {
-        if (!this.sw) return;
+        if (!this.sw) { try { this.sw = await navigator.serviceWorker.ready; } catch (e) { } }
         const alarm = {
             id, title, body, fireAt,
             icon: opts.icon || 'icon-192.png',
@@ -2447,10 +2329,10 @@ const Notifier = {
                     data: { url: alarm.url }, requireInteraction: alarm.requireInteraction,
                     showTrigger: new TimestampTrigger(fireAt)
                 });
-                return; // OS/browser will fire it; no fallback timers needed
+                return true; // OS/browser will fire it; no fallback timers needed
             } catch (e) { console.warn('[Notifier] showTrigger failed, using fallback:', e); }
         }
-        this.sw.active?.postMessage({ type: 'SCHEDULE_ALARM', payload: alarm });
+        this.sw?.active?.postMessage({ type: 'SCHEDULE_ALARM', payload: alarm });
         // Also use setTimeout as fallback (works while app is open)
         const delay = fireAt - Date.now();
         if (delay > 0 && delay < 8 * 60 * 60 * 1000) {
@@ -2462,6 +2344,7 @@ const Notifier = {
                 }
             }, delay);
         }
+        return true;
     },
 
     // ── إشعار فوري ─────────────────────────────────────────────
@@ -2492,8 +2375,9 @@ const Notifier = {
 
     // ── جدولة إشعارات الصلاة ───────────────────────────────────
     async schedulePrayerNotifications() {
-        if (Notification.permission !== 'granted') return;
-        if (!App.prayerTimes) return;
+        if (Notification.permission !== 'granted') return 0;
+        if (!App.prayerTimes) return 0;
+        let scheduled = 0;
 
         const prayers = [
             { key: 'Fajr', name: '🌙 أذان الفجر', emoji: '🌙' },
@@ -2525,6 +2409,7 @@ const Notifier = {
                 { url: '/#home', important: true }
             );
 
+            scheduled++;
             // إشعار قبل الصلاة بـ 15 دقيقة
             if (preNotify) {
                 const preTime = new Date(fireTime.getTime() - 15 * 60000);
@@ -2541,11 +2426,13 @@ const Notifier = {
         }
 
         console.log('[Notifier] تم جدولة إشعارات الصلاة ✅');
+        return scheduled;
     },
 
     // ── جدولة أذكار الصباح والمساء ─────────────────────────────
     async scheduleDailyReminders() {
-        if (Notification.permission !== 'granted') return;
+        if (Notification.permission !== 'granted') return 0;
+        let scheduled = 0;
 
         const now = new Date();
         const today = new Date();
@@ -2554,38 +2441,39 @@ const Notifier = {
         const morning = new Date(today);
         morning.setHours(7, 0, 0, 0);
         if (morning > now) {
-            await this.schedule('azkar_morning', '🌄 أذكار الصباح', 'ابدأ يومك بذكر الله — "ومن يتوكل على الله فهو حسبه"', morning.getTime(), { url: '/#azkar' });
+            scheduled++; await this.schedule('azkar_morning', '🌄 أذكار الصباح', 'ابدأ يومك بذكر الله — "ومن يتوكل على الله فهو حسبه"', morning.getTime(), { url: '/#azkar' });
         }
 
         // أذكار المساء — 5:00 م
         const evening = new Date(today);
         evening.setHours(17, 0, 0, 0);
         if (evening > now) {
-            await this.schedule('azkar_evening', '🌆 أذكار المساء', 'لا تنسَ أذكار المساء — أحصن ليلتك بذكر الله', evening.getTime(), { url: '/#azkar' });
+            scheduled++; await this.schedule('azkar_evening', '🌆 أذكار المساء', 'لا تنسَ أذكار المساء — أحصن ليلتك بذكر الله', evening.getTime(), { url: '/#azkar' });
         }
 
         // تذكير قرآن — 9:00 م
         const quran = new Date(today);
         quran.setHours(21, 0, 0, 0);
         if (quran > now) {
-            await this.schedule('quran_daily', '📖 وردك اليومي', 'لا تنسَ قراءة القرآن الكريم اليوم', quran.getTime(), { url: '/#read' });
+            scheduled++; await this.schedule('quran_daily', '📖 وردك اليومي', 'لا تنسَ قراءة القرآن الكريم اليوم', quran.getTime(), { url: '/#read' });
         }
 
         // تسبيح قبل النوم — 10:30 م
         const sleep = new Date(today);
         sleep.setHours(22, 30, 0, 0);
         if (sleep > now) {
-            await this.schedule('sleep_azkar', '😴 أذكار النوم', 'احرص على أذكار النوم قبل أن تخلد للراحة', sleep.getTime(), { url: '/#azkar' });
+            scheduled++; await this.schedule('sleep_azkar', '😴 أذكار النوم', 'احرص على أذكار النوم قبل أن تخلد للراحة', sleep.getTime(), { url: '/#azkar' });
         }
 
         console.log('[Notifier] تم جدولة التذكيرات اليومية ✅');
+        return scheduled;
     },
 
     // ── تشغيل كل الجدولة ────────────────────────────────────────
     async scheduleAll() {
-        await this.schedulePrayerNotifications();
-        await this.scheduleDailyReminders();
-        showToast('تم جدولة الإشعارات ليومنا هذا ✅', 3000);
+        const a = await this.schedulePrayerNotifications();
+        const b = await this.scheduleDailyReminders();
+        return a + b;
     }
 };
 
@@ -2618,18 +2506,18 @@ function loadAudioSettings() {
     const savedReciter = localStorage.getItem('audio_reciter');
     if (savedReciter) {
         const settingsSelect = document.getElementById('reciter-select-settings');
-        if (settingsSelect) settingsSelect.value = savedReciter;
+        if (settingsSelect && [...settingsSelect.options].some(o => o.value === savedReciter)) settingsSelect.value = savedReciter;
+        const mainSelect = document.getElementById('reciter-select');
+        if (mainSelect && [...mainSelect.options].some(o => o.value === savedReciter)) mainSelect.value = savedReciter;
     }
     const autoNext = localStorage.getItem('auto_next_surah');
-    if (autoNext === 'false') {
-        const toggle = document.getElementById('auto-next-toggle');
-        if (toggle) toggle.checked = false;
-    }
-    const repeat = localStorage.getItem('repeat_surah');
-    if (repeat === 'true') {
-        const toggle = document.getElementById('repeat-surah-toggle');
-        if (toggle) toggle.checked = true;
-    }
+    App.autoNext = autoNext !== 'false';
+    const autoToggle = document.getElementById('auto-next-toggle');
+    if (autoToggle) autoToggle.checked = App.autoNext;
+    const repeat = localStorage.getItem('repeat_surah') === 'true';
+    const repeatToggle = document.getElementById('repeat-surah-toggle');
+    if (repeatToggle) repeatToggle.checked = repeat;
+    if (App.audio) App.audio.loop = repeat;
     const speed = parseFloat(localStorage.getItem('playback_speed') || '1');
     const speedSlider = document.getElementById('playback-speed');
     const speedLabel = document.getElementById('speed-label');
@@ -3481,12 +3369,18 @@ function clearBookmarkHistory() {
 // --- BACKUP & RESTORE ---
 function backupData() {
     const data = {};
-    const keys = ['bookmark', 'bookmark_history', 'dhikr_v2', 'custom_dhikr', 'azkar_progress', 'user_location', 'theme', 'font_size', 'sound_enabled', 'pre_notify', 'wakelock_enabled', 'adhan_voice', 'hijri_adj', 'custom_azkar', 'prayer_method', 'prayer_school'];
-
-    keys.forEach(k => {
+    // كل إعدادات وبيانات المستخدم المحفوظة، ما عدا الكاش المؤقت
+    // (نصوص وتفسير ومواقيت وبحث) لأنه يرجع لوحده من النت وبيكبر الملف على الفاضي،
+    // وما عدا بيانات الجهاز المؤقتة (توكن الإشعارات وجدولة التنبيهات).
+    const cachePrefixes = ['qtext_', 'tafseer_', 'prayers_', 'search_quran_', 'juz_text_'];
+    const transientKeys = ['fcm_token', 'scheduled_alarms', 'notif_scheduled_date'];
+    for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (!k || transientKeys.includes(k)) continue;
+        if (cachePrefixes.some(p => k.startsWith(p))) continue;
         const v = localStorage.getItem(k);
-        if (v) data[k] = v;
-    });
+        if (v !== null) data[k] = v;
+    }
 
     const blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
@@ -3496,6 +3390,7 @@ function backupData() {
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
+    URL.revokeObjectURL(url);
 }
 
 function restoreData(input) {
@@ -3507,7 +3402,10 @@ function restoreData(input) {
         try {
             const data = JSON.parse(e.target.result);
             if (confirm('سيتم استبدال البيانات الحالية بالبيانات المستعادة. هل أنت متأكد؟')) {
-                Object.keys(data).forEach(k => localStorage.setItem(k, data[k]));
+                if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('bad backup');
+                Object.keys(data).forEach(k => {
+                    if (typeof data[k] === 'string') localStorage.setItem(k, data[k]);
+                });
                 alert('تم استعادة البيانات بنجاح! سيتم إعادة تشغيل التطبيق.');
                 location.reload();
             }
@@ -3616,18 +3514,48 @@ function initDailyVerse() {
 
 // --- HADITH (40 NAWAWI) ---
 const hadiths = [
-    { t: "إنما الأعمال بالنيات", txt: "عن أمير المؤمنين أبي حفص عمر بن الخطاب رضي الله عنه قال: سمعت رسول الله صلى الله عليه وسلم يقول: «إنما الأعمال بالنيات، وإنما لكل امرئ ما نوى، فمن كانت هجرته إلى الله ورسوله فهجرته إلى الله ورسوله، ومن كانت هجرته لدنيا يصيبها أو امرأة ينكحها فهجرته إلى ما هاجر إليه»." },
-    { t: "مراتب الدين", txt: "عن عمر رضي الله عنه أيضاً قال: بينما نحن جلوس عند رسول الله صلى الله عليه وسلم ذات يوم، إذ طلع علينا رجل شديد بياض الثياب، شديد سواد الشعر، لا يرى عليه أثر السفر، ولا يعرفه منا أحد، حتى جلس إلى النبي صلى الله عليه وسلم... (الحديث بطوله)." },
-    { t: "أركان الإسلام", txt: "عن أبي عبد الرحمن عبد الله بن عمر بن الخطاب رضي الله عنهما قال: سمعت رسول الله صلى الله عليه وسلم يقول: «بني الإسلام على خمس: شهادة أن لا إله إلا الله وأن محمداً رسول الله، وإقام الصلاة، وإيتاء الزكاة، وحج البيت، وصوم رمضان»." },
-    { t: "مراحل خلق الإنسان", txt: "عن أبي عبد الرحمن عبد الله بن مسعود رضي الله عنه قال: حدثنا رسول الله صلى الله عليه وسلم وهو الصادق المصدوق: «إن أحدكم يجمع خلقه في بطن أمه أربعين يوماً نطفة، ثم يكون علقة مثل ذلك، ثم يكون مضغة مثل ذلك، ثم يرسل إليه الملك فينفخ فيه الروح، ويؤمر بأربع كلمات: بكتب رزقه، وأجله، وعمله، وشقي أو سعيد...»." },
-    { t: "النهي عن الابتداع", txt: "عن أم المؤمنين أم عبد الله عائشة رضي الله عنها قالت: قال رسول الله صلى الله عليه وسلم: «من أحدث في أمرنا هذا ما ليس منه فهو رد»." },
-    { t: "الحلال بين والحرام بين", txt: "عن أبي عبد الله النعمان بن بشير رضي الله عنهما قال: سمعت رسول الله صلى الله عليه وسلم يقول: «إن الحلال بين، وإن الحرام بين، وبينهما أمور مشتبهات لا يعلمهن كثير من الناس، فمن اتقى الشبهات فقد استبرأ لدينه وعرضه، ومن وقع في الشبهات وقع في الحرام...»." },
-    { t: "الدين النصيحة", txt: "عن أبي رقية تميم بن أوس الداري رضي الله عنه أن النبي صلى الله عليه وسلم قال: «الدين النصيحة». قلنا: لمن؟ قال: «له، ولكتابه، ولرسوله، ولأئمة المسلمين وعامتهم»." },
-    { t: "حرمة دم المسلم", txt: "عن ابن عمر رضي الله عنهما أن رسول الله صلى الله عليه وسلم قال: «أمرت أن أقاتل الناس حتى يشهدوا أن لا إله إلا الله وأن محمداً رسول الله، ويقيموا الصلاة، ويؤتوا الزكاة، فإذا فعلوا ذلك عصموا مني دماءهم وأموالهم إلا بحق الإسلام، وحسابهم على الله تعالى»." },
-    { t: "النهي عن كثرة السؤال", txt: "عن أبي هريرة رضي الله عنه قال: سمعت رسول الله صلى الله عليه وسلم يقول: «ما نهيتكم عنه فاجتنبوه، وما أمرتكم به فأتوا منه ما استطعتم، فإنما أهلك الذين من قبلكم كثرة مسائلهم واختلافهم على أنبيائهم»." },
-    { t: "من حُسن إسلام المرء", txt: "عن أبي هريرة رضي الله عنه قال: قال رسول الله صلى الله عليه وسلم: «من حسن إسلام المرء تركه ما لا يعنيه»." },
-    { t: "كمال الإيمان", txt: "عن أبي حمزة أنس بن مالك رضي الله عنه خادم رسول الله صلى الله عليه وسلم عن النبي صلى الله عليه وسلم قال: «لا يؤمن أحدكم حتى يحب لأخيه ما يحب لنفسه»." },
-    { t: "عظمة الإسلام والرحمة", txt: "عن معاذ بن جبل رضي الله عنه قال: قلت: يا رسول الله، أخبرني بعمل يدخلني الجنة ويباعدني من النار؟ قال: «لقد سألت عن عظيم، وإنه ليسير على من يسره الله عليه...»" }
+    { t: "إنما الأعمال بالنيات", txt: "عن أمير المؤمنين أبي حفص عمر بن الخطاب رضي الله عنه قال: سمعت رسول الله صلى الله عليه وسلم يقول: «إنما الأعمال بالنيات، وإنما لكل امرئ ما نوى، فمن كانت هجرته إلى الله ورسوله فهجرته إلى الله ورسوله، ومن كانت هجرته لدنيا يصيبها أو امرأة ينكحها فهجرته إلى ما هاجر إليه». رواه البخاري ومسلم." },
+    { t: "مراتب الدين (حديث جبريل)", txt: "عن عمر رضي الله عنه قال: بينما نحن جلوس عند رسول الله صلى الله عليه وسلم ذات يوم، إذ طلع علينا رجل شديد بياض الثياب، شديد سواد الشعر، لا يُرى عليه أثر السفر، ولا يعرفه منا أحد، حتى جلس إلى النبي صلى الله عليه وسلم فأسند ركبتيه إلى ركبتيه، ووضع كفيه على فخذيه، وقال: يا محمد، أخبرني عن الإسلام. فقال رسول الله صلى الله عليه وسلم: «الإسلام أن تشهد أن لا إله إلا الله وأن محمداً رسول الله، وتقيم الصلاة، وتؤتي الزكاة، وتصوم رمضان، وتحج البيت إن استطعت إليه سبيلاً». قال: صدقت. فعجبنا له يسأله ويصدقه. قال: فأخبرني عن الإيمان. قال: «أن تؤمن بالله وملائكته وكتبه ورسله واليوم الآخر، وتؤمن بالقدر خيره وشره». قال: صدقت. قال: فأخبرني عن الإحسان. قال: «أن تعبد الله كأنك تراه، فإن لم تكن تراه فإنه يراك». قال: فأخبرني عن الساعة. قال: «ما المسؤول عنها بأعلم من السائل». قال: فأخبرني عن أماراتها. قال: «أن تلد الأمة ربتها، وأن ترى الحفاة العراة العالة رعاء الشاء يتطاولون في البنيان». ثم انطلق، فلبثت ملياً، ثم قال: «يا عمر، أتدري من السائل؟» قلت: الله ورسوله أعلم. قال: «فإنه جبريل أتاكم يعلمكم دينكم». رواه مسلم." },
+    { t: "أركان الإسلام", txt: "عن أبي عبد الرحمن عبد الله بن عمر بن الخطاب رضي الله عنهما قال: سمعت رسول الله صلى الله عليه وسلم يقول: «بُني الإسلام على خمس: شهادة أن لا إله إلا الله وأن محمداً رسول الله، وإقام الصلاة، وإيتاء الزكاة، والحج، وصوم رمضان». رواه البخاري ومسلم." },
+    { t: "مراحل خلق الإنسان", txt: "عن أبي عبد الرحمن عبد الله بن مسعود رضي الله عنه قال: حدثنا رسول الله صلى الله عليه وسلم وهو الصادق المصدوق: «إن أحدكم يُجمع خلقه في بطن أمه أربعين يوماً نطفة، ثم يكون علقة مثل ذلك، ثم يكون مضغة مثل ذلك، ثم يُرسل إليه الملك فينفخ فيه الروح، ويؤمر بأربع كلمات: بكتب رزقه، وأجله، وعمله، وشقي أو سعيد. فوالله الذي لا إله غيره، إن أحدكم ليعمل بعمل أهل الجنة حتى ما يكون بينه وبينها إلا ذراع فيسبق عليه الكتاب فيعمل بعمل أهل النار فيدخلها، وإن أحدكم ليعمل بعمل أهل النار حتى ما يكون بينه وبينها إلا ذراع فيسبق عليه الكتاب فيعمل بعمل أهل الجنة فيدخلها». رواه البخاري ومسلم." },
+    { t: "النهي عن الابتداع في الدين", txt: "عن أم المؤمنين أم عبد الله عائشة رضي الله عنها قالت: قال رسول الله صلى الله عليه وسلم: «من أحدث في أمرنا هذا ما ليس منه فهو رد». رواه البخاري ومسلم. وفي رواية لمسلم: «من عمل عملاً ليس عليه أمرنا فهو رد»." },
+    { t: "الحلال بيّن والحرام بيّن", txt: "عن أبي عبد الله النعمان بن بشير رضي الله عنهما قال: سمعت رسول الله صلى الله عليه وسلم يقول: «إن الحلال بيّن، وإن الحرام بيّن، وبينهما أمور مشتبهات لا يعلمهن كثير من الناس، فمن اتقى الشبهات فقد استبرأ لدينه وعرضه، ومن وقع في الشبهات وقع في الحرام، كالراعي يرعى حول الحمى يوشك أن يرتع فيه. ألا وإن لكل ملك حمى، ألا وإن حمى الله محارمه. ألا وإن في الجسد مضغة إذا صلحت صلح الجسد كله، وإذا فسدت فسد الجسد كله، ألا وهي القلب». رواه البخاري ومسلم." },
+    { t: "الدين النصيحة", txt: "عن أبي رقية تميم بن أوس الداري رضي الله عنه أن النبي صلى الله عليه وسلم قال: «الدين النصيحة». قلنا: لمن؟ قال: «لله، ولكتابه، ولرسوله، ولأئمة المسلمين وعامتهم». رواه مسلم." },
+    { t: "حرمة دم المسلم وماله", txt: "عن ابن عمر رضي الله عنهما أن رسول الله صلى الله عليه وسلم قال: «أُمرت أن أقاتل الناس حتى يشهدوا أن لا إله إلا الله وأن محمداً رسول الله، ويقيموا الصلاة، ويؤتوا الزكاة، فإذا فعلوا ذلك عصموا مني دماءهم وأموالهم إلا بحق الإسلام، وحسابهم على الله تعالى». رواه البخاري ومسلم." },
+    { t: "النهي عن كثرة السؤال", txt: "عن أبي هريرة عبد الرحمن بن صخر رضي الله عنه قال: سمعت رسول الله صلى الله عليه وسلم يقول: «ما نهيتكم عنه فاجتنبوه، وما أمرتكم به فأتوا منه ما استطعتم، فإنما أهلك الذين من قبلكم كثرة مسائلهم واختلافهم على أنبيائهم». رواه البخاري ومسلم." },
+    { t: "إن الله طيب لا يقبل إلا طيباً", txt: "عن أبي هريرة رضي الله عنه قال: قال رسول الله صلى الله عليه وسلم: «إن الله تعالى طيب لا يقبل إلا طيباً، وإن الله أمر المؤمنين بما أمر به المرسلين، فقال تعالى: يا أيها الرسل كلوا من الطيبات واعملوا صالحاً إني بما تعملون عليم، وقال تعالى: يا أيها الذين آمنوا كلوا من طيبات ما رزقناكم». ثم ذكر الرجل يطيل السفر أشعث أغبر يمد يديه إلى السماء: يا رب يا رب، ومطعمه حرام، ومشربه حرام، وملبسه حرام، وغُذي بالحرام، فأنى يُستجاب لذلك؟ رواه مسلم." },
+    { t: "دع ما يريبك إلى ما لا يريبك", txt: "عن أبي محمد الحسن بن علي بن أبي طالب رضي الله عنهما، سبط رسول الله صلى الله عليه وسلم وريحانته، قال: حفظت من رسول الله صلى الله عليه وسلم: «دع ما يريبك إلى ما لا يريبك». رواه الترمذي والنسائي، وقال الترمذي: حديث حسن صحيح." },
+    { t: "من حسن إسلام المرء", txt: "عن أبي هريرة رضي الله عنه قال: قال رسول الله صلى الله عليه وسلم: «من حسن إسلام المرء تركه ما لا يعنيه». حديث حسن، رواه الترمذي وغيره." },
+    { t: "كمال الإيمان", txt: "عن أبي حمزة أنس بن مالك رضي الله عنه خادم رسول الله صلى الله عليه وسلم، عن النبي صلى الله عليه وسلم قال: «لا يؤمن أحدكم حتى يحب لأخيه ما يحب لنفسه». رواه البخاري ومسلم." },
+    { t: "لا يحل دم امرئ مسلم إلا بإحدى ثلاث", txt: "عن ابن مسعود رضي الله عنه قال: قال رسول الله صلى الله عليه وسلم: «لا يحل دم امرئ مسلم يشهد أن لا إله إلا الله وأني رسول الله إلا بإحدى ثلاث: الثيب الزاني، والنفس بالنفس، والتارك لدينه المفارق للجماعة». رواه البخاري ومسلم." },
+    { t: "من كان يؤمن بالله واليوم الآخر", txt: "عن أبي هريرة رضي الله عنه أن رسول الله صلى الله عليه وسلم قال: «من كان يؤمن بالله واليوم الآخر فليقل خيراً أو ليصمت، ومن كان يؤمن بالله واليوم الآخر فليكرم جاره، ومن كان يؤمن بالله واليوم الآخر فليكرم ضيفه». رواه البخاري ومسلم." },
+    { t: "لا تغضب", txt: "عن أبي هريرة رضي الله عنه أن رجلاً قال للنبي صلى الله عليه وسلم: أوصني. قال: «لا تغضب». فردد مراراً، قال: «لا تغضب». رواه البخاري." },
+    { t: "إن الله كتب الإحسان على كل شيء", txt: "عن أبي يعلى شداد بن أوس رضي الله عنه عن رسول الله صلى الله عليه وسلم قال: «إن الله كتب الإحسان على كل شيء، فإذا قتلتم فأحسنوا القتلة، وإذا ذبحتم فأحسنوا الذبحة، وليحد أحدكم شفرته، وليرح ذبيحته». رواه مسلم." },
+    { t: "اتق الله حيثما كنت", txt: "عن أبي ذر جندب بن جنادة وأبي عبد الرحمن معاذ بن جبل رضي الله عنهما عن رسول الله صلى الله عليه وسلم قال: «اتق الله حيثما كنت، وأتبع السيئة الحسنة تمحها، وخالق الناس بخلق حسن». رواه الترمذي وقال: حديث حسن." },
+    { t: "احفظ الله يحفظك", txt: "عن أبي العباس عبد الله بن عباس رضي الله عنهما قال: كنت خلف النبي صلى الله عليه وسلم يوماً فقال: «يا غلام، إني أعلمك كلمات: احفظ الله يحفظك، احفظ الله تجده تجاهك، إذا سألت فاسأل الله، وإذا استعنت فاستعن بالله، واعلم أن الأمة لو اجتمعت على أن ينفعوك بشيء لم ينفعوك إلا بشيء قد كتبه الله لك، ولو اجتمعوا على أن يضروك بشيء لم يضروك إلا بشيء قد كتبه الله عليك، رُفعت الأقلام وجفت الصحف». رواه الترمذي وقال: حديث حسن صحيح." },
+    { t: "إذا لم تستح فاصنع ما شئت", txt: "عن أبي مسعود عقبة بن عمرو الأنصاري البدري رضي الله عنه قال: قال رسول الله صلى الله عليه وسلم: «إن مما أدرك الناس من كلام النبوة الأولى: إذا لم تستح فاصنع ما شئت». رواه البخاري." },
+    { t: "قل آمنت بالله ثم استقم", txt: "عن أبي عمرو، وقيل أبي عمرة، سفيان بن عبد الله رضي الله عنه قال: قلت: يا رسول الله، قل لي في الإسلام قولاً لا أسأل عنه أحداً غيرك. قال: «قل آمنت بالله ثم استقم». رواه مسلم." },
+    { t: "الطريق إلى الجنة", txt: "عن أبي عبد الله جابر بن عبد الله الأنصاري رضي الله عنهما أن رجلاً سأل رسول الله صلى الله عليه وسلم فقال: أرأيت إذا صليت المكتوبات، وصمت رمضان، وأحللت الحلال، وحرمت الحرام، ولم أزد على ذلك شيئاً، أأدخل الجنة؟ قال: «نعم». رواه مسلم." },
+    { t: "الطهور شطر الإيمان", txt: "عن أبي مالك الحارث بن عاصم الأشعري رضي الله عنه قال: قال رسول الله صلى الله عليه وسلم: «الطهور شطر الإيمان، والحمد لله تملأ الميزان، وسبحان الله والحمد لله تملآن أو تملأ ما بين السماوات والأرض، والصلاة نور، والصدقة برهان، والصبر ضياء، والقرآن حجة لك أو عليك. كل الناس يغدو، فبائع نفسه فمعتقها أو موبقها». رواه مسلم." },
+    { t: "تحريم الظلم", txt: "عن أبي ذر رضي الله عنه عن النبي صلى الله عليه وسلم فيما يرويه عن ربه تبارك وتعالى أنه قال: «يا عبادي، إني حرمت الظلم على نفسي وجعلته بينكم محرماً فلا تظالموا. يا عبادي، كلكم ضال إلا من هديته فاستهدوني أهدكم. يا عبادي، كلكم جائع إلا من أطعمته فاستطعموني أطعمكم. يا عبادي، كلكم عارٍ إلا من كسوته فاستكسوني أكسكم. يا عبادي، إنكم تخطئون بالليل والنهار، وأنا أغفر الذنوب جميعاً فاستغفروني أغفر لكم. يا عبادي، إنكم لن تبلغوا ضري فتضروني، ولن تبلغوا نفعي فتنفعوني. يا عبادي، لو أن أولكم وآخركم وإنسكم وجنكم كانوا على أتقى قلب رجل واحد منكم ما زاد ذلك في ملكي شيئاً. يا عبادي، لو أن أولكم وآخركم وإنسكم وجنكم كانوا على أفجر قلب رجل واحد ما نقص ذلك من ملكي شيئاً. يا عبادي، لو أن أولكم وآخركم وإنسكم وجنكم قاموا في صعيد واحد فسألوني فأعطيت كل إنسان مسألته ما نقص ذلك مما عندي إلا كما ينقص المخيط إذا أُدخل البحر. يا عبادي، إنما هي أعمالكم أحصيها لكم ثم أوفيكم إياها، فمن وجد خيراً فليحمد الله، ومن وجد غير ذلك فلا يلومن إلا نفسه». رواه مسلم." },
+    { t: "فضل الذكر والصدقة", txt: "عن أبي ذر رضي الله عنه أن ناساً من أصحاب رسول الله صلى الله عليه وسلم قالوا للنبي صلى الله عليه وسلم: يا رسول الله، ذهب أهل الدثور بالأجور، يصلون كما نصلي، ويصومون كما نصوم، ويتصدقون بفضول أموالهم. قال: «أوليس قد جعل الله لكم ما تصدقون؟ إن بكل تسبيحة صدقة، وكل تكبيرة صدقة، وكل تحميدة صدقة، وكل تهليلة صدقة، وأمر بالمعروف صدقة، ونهي عن منكر صدقة، وفي بُضع أحدكم صدقة». قالوا: يا رسول الله، أيأتي أحدنا شهوته ويكون له فيها أجر؟ قال: «أرأيتم لو وضعها في حرام أكان عليه وزر؟ فكذلك إذا وضعها في الحلال كان له أجر». رواه مسلم." },
+    { t: "كل سلامى من الناس عليه صدقة", txt: "عن أبي هريرة رضي الله عنه قال: قال رسول الله صلى الله عليه وسلم: «كل سُلامى من الناس عليه صدقة كل يوم تطلع فيه الشمس: تعدل بين اثنين صدقة، وتعين الرجل في دابته فتحمله عليها أو ترفع له عليها متاعه صدقة، والكلمة الطيبة صدقة، وبكل خطوة تمشيها إلى الصلاة صدقة، وتميط الأذى عن الطريق صدقة». رواه البخاري ومسلم." },
+    { t: "البر حسن الخلق", txt: "عن النواس بن سمعان رضي الله عنه عن النبي صلى الله عليه وسلم قال: «البر حسن الخلق، والإثم ما حاك في نفسك وكرهت أن يطلع عليه الناس». رواه مسلم. وعن وابصة بن معبد رضي الله عنه قال: أتيت رسول الله صلى الله عليه وسلم فقال: «جئت تسأل عن البر؟» قلت: نعم. قال: «استفت قلبك: البر ما اطمأنت إليه النفس واطمأن إليه القلب، والإثم ما حاك في النفس وتردد في الصدر وإن أفتاك الناس وأفتوك». حديث حسن، رواه أحمد والدارمي." },
+    { t: "عليكم بسنتي وسنة الخلفاء الراشدين", txt: "عن أبي نجيح العرباض بن سارية رضي الله عنه قال: وعظنا رسول الله صلى الله عليه وسلم موعظة وجلت منها القلوب وذرفت منها العيون، فقلنا: يا رسول الله، كأنها موعظة مودع فأوصنا. قال: «أوصيكم بتقوى الله عز وجل، والسمع والطاعة وإن تأمر عليكم عبد، فإنه من يعش منكم فسيرى اختلافاً كثيراً، فعليكم بسنتي وسنة الخلفاء الراشدين المهديين، عضوا عليها بالنواجذ، وإياكم ومحدثات الأمور، فإن كل بدعة ضلالة». رواه أبو داود والترمذي وقال: حديث حسن صحيح." },
+    { t: "أبواب الخير", txt: "عن معاذ بن جبل رضي الله عنه قال: قلت: يا رسول الله، أخبرني بعمل يدخلني الجنة ويباعدني من النار. قال: «لقد سألت عن عظيم، وإنه ليسير على من يسره الله تعالى عليه: تعبد الله ولا تشرك به شيئاً، وتقيم الصلاة، وتؤتي الزكاة، وتصوم رمضان، وتحج البيت». ثم قال: «ألا أدلك على أبواب الخير؟ الصوم جنة، والصدقة تطفئ الخطيئة كما يطفئ الماء النار، وصلاة الرجل في جوف الليل». ثم تلا: تتجافى جنوبهم عن المضاجع حتى بلغ يعملون. ثم قال: «ألا أخبرك برأس الأمر وعموده وذروة سنامه؟» قلت: بلى يا رسول الله. قال: «رأس الأمر الإسلام، وعموده الصلاة، وذروة سنامه الجهاد». ثم قال: «ألا أخبرك بملاك ذلك كله؟» قلت: بلى يا رسول الله. فأخذ بلسانه وقال: «كف عليك هذا». قلت: يا نبي الله، وإنا لمؤاخذون بما نتكلم به؟ فقال: «ثكلتك أمك يا معاذ، وهل يكب الناس في النار على وجوههم أو على مناخرهم إلا حصائد ألسنتهم؟». رواه الترمذي وقال: حديث حسن صحيح." },
+    { t: "حدود الله فلا تعتدوها", txt: "عن أبي ثعلبة الخشني جرثوم بن ناشر رضي الله عنه عن رسول الله صلى الله عليه وسلم قال: «إن الله تعالى فرض فرائض فلا تضيعوها، وحد حدوداً فلا تعتدوها، وحرم أشياء فلا تنتهكوها، وسكت عن أشياء رحمة لكم غير نسيان فلا تبحثوا عنها». حديث حسن، رواه الدارقطني وغيره." },
+    { t: "لا ضرر ولا ضرار", txt: "عن أبي سعيد سعد بن مالك بن سنان الخدري رضي الله عنه أن رسول الله صلى الله عليه وسلم قال: «لا ضرر ولا ضرار». حديث حسن، رواه ابن ماجه والدارقطني وغيرهما مسنداً، ورواه مالك في الموطأ مرسلاً." },
+    { t: "البينة على المدعي", txt: "عن ابن عباس رضي الله عنهما أن رسول الله صلى الله عليه وسلم قال: «لو يُعطى الناس بدعواهم لادعى رجال أموال قوم ودماءهم، لكن البينة على المدعي واليمين على من أنكر». حديث حسن، رواه البيهقي وغيره هكذا، وبعضه في الصحيحين." },
+    { t: "من رأى منكم منكراً فليغيره", txt: "عن أبي سعيد الخدري رضي الله عنه قال: سمعت رسول الله صلى الله عليه وسلم يقول: «من رأى منكم منكراً فليغيره بيده، فإن لم يستطع فبلسانه، فإن لم يستطع فبقلبه، وذلك أضعف الإيمان». رواه مسلم." },
+    { t: "المسلم أخو المسلم", txt: "عن أبي هريرة رضي الله عنه قال: قال رسول الله صلى الله عليه وسلم: «لا تحاسدوا، ولا تناجشوا، ولا تباغضوا، ولا تدابروا، ولا يبع بعضكم على بيع بعض، وكونوا عباد الله إخواناً. المسلم أخو المسلم: لا يظلمه، ولا يخذله، ولا يكذبه، ولا يحقره. التقوى هاهنا» ويشير إلى صدره ثلاث مرات. «بحسب امرئ من الشر أن يحقر أخاه المسلم. كل المسلم على المسلم حرام: دمه وماله وعرضه». رواه مسلم." },
+    { t: "من نفس عن مؤمن كربة", txt: "عن أبي هريرة رضي الله عنه عن النبي صلى الله عليه وسلم قال: «من نفس عن مؤمن كربة من كرب الدنيا نفس الله عنه كربة من كرب يوم القيامة، ومن يسر على معسر يسر الله عليه في الدنيا والآخرة، ومن ستر مسلماً ستره الله في الدنيا والآخرة، والله في عون العبد ما كان العبد في عون أخيه. ومن سلك طريقاً يلتمس فيه علماً سهل الله له به طريقاً إلى الجنة. وما اجتمع قوم في بيت من بيوت الله يتلون كتاب الله ويتدارسونه بينهم إلا نزلت عليهم السكينة، وغشيتهم الرحمة، وحفتهم الملائكة، وذكرهم الله فيمن عنده. ومن بطأ به عمله لم يسرع به نسبه». رواه مسلم." },
+    { t: "من عادى لي ولياً", txt: "عن أبي هريرة رضي الله عنه قال: قال رسول الله صلى الله عليه وسلم: «إن الله تعالى قال: من عادى لي ولياً فقد آذنته بالحرب، وما تقرب إلي عبدي بشيء أحب إلي مما افترضته عليه، وما يزال عبدي يتقرب إلي بالنوافل حتى أحبه، فإذا أحببته كنت سمعه الذي يسمع به، وبصره الذي يبصر به، ويده التي يبطش بها، ورجله التي يمشي بها، وإن سألني لأعطينه، ولئن استعاذني لأعيذنه». رواه البخاري." },
+    { t: "تجاوز الله عن أمتي الخطأ والنسيان", txt: "عن ابن عباس رضي الله عنهما أن رسول الله صلى الله عليه وسلم قال: «إن الله تجاوز لي عن أمتي الخطأ والنسيان وما استُكرهوا عليه». حديث حسن، رواه ابن ماجه والبيهقي وغيرهما." },
+    { t: "ازهد في الدنيا يحبك الله", txt: "عن أبي العباس سهل بن سعد الساعدي رضي الله عنه قال: جاء رجل إلى النبي صلى الله عليه وسلم فقال: يا رسول الله، دلني على عمل إذا عملته أحبني الله وأحبني الناس. فقال: «ازهد في الدنيا يحبك الله، وازهد فيما عند الناس يحبك الناس». حديث حسن، رواه ابن ماجه وغيره بأسانيد حسنة." },
+    { t: "لا يؤمن أحدكم حتى يكون هواه تبعاً", txt: "عن أبي محمد عبد الله بن عمرو بن العاص رضي الله عنهما قال: قال رسول الله صلى الله عليه وسلم: «لا يؤمن أحدكم حتى يكون هواه تبعاً لما جئت به». حديث حسن صحيح، رويناه في كتاب الحجة بإسناد صحيح." },
+    { t: "كن في الدنيا كأنك غريب", txt: "عن ابن عمر رضي الله عنهما قال: أخذ رسول الله صلى الله عليه وسلم بمنكبي فقال: «كن في الدنيا كأنك غريب أو عابر سبيل». وكان ابن عمر رضي الله عنهما يقول: إذا أمسيت فلا تنتظر الصباح، وإذا أصبحت فلا تنتظر المساء، وخذ من صحتك لمرضك، ومن حياتك لموتك. رواه البخاري." },
+    { t: "من أطاعني فقد أطاع الله (زيادة ابن رجب)", txt: "عن أبي هريرة رضي الله عنه قال: قال رسول الله صلى الله عليه وسلم: «كل أمتي يدخلون الجنة إلا من أبى». قالوا: يا رسول الله، ومن يأبى؟ قال: «من أطاعني دخل الجنة، ومن عصاني فقد أبى». رواه البخاري." },
+    { t: "يا ابن آدم إنك ما دعوتني ورجوتني (زيادة ابن رجب)", txt: "عن أنس بن مالك رضي الله عنه قال: سمعت رسول الله صلى الله عليه وسلم يقول: «قال الله تبارك وتعالى: يا ابن آدم، إنك ما دعوتني ورجوتني غفرت لك على ما كان منك ولا أبالي. يا ابن آدم، لو بلغت ذنوبك عنان السماء ثم استغفرتني غفرت لك ولا أبالي. يا ابن آدم، إنك لو أتيتني بقراب الأرض خطايا ثم لقيتني لا تشرك بي شيئاً لأتيتك بقرابها مغفرة». رواه الترمذي وقال: حديث حسن." }
 ];
 
 function initHadith() {
@@ -4106,7 +4034,9 @@ function showRuqyah() {
         verses: [
             { t: "الفاتحة", txt: "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ ﴿١﴾ الْحَمْدُ لِلَّهِ رَبِّ الْعَالَمِينَ ﴿٢﴾ الرَّحْمَٰنِ الرَّحِيمِ ﴿٣﴾ مَالِكِ يَوْمِ الدِّينِ ﴿٤﴾ إِيَّاكَ نَعْبُدُ وَإِيَّاكَ نَسْتَعِينُ ﴿٥﴾ اهْدِنَا الصِّرَاطَ الْمُسْتَقِيمَ ﴿٦﴾ صِرَاطَ الَّذِينَ أَنْعَمْتَ عَلَيْهِمْ غَيْرِ الْمَغْضُوبِ عَلَيْهِمْ وَلَا الضَّالِّينَ ﴿٧﴾" },
             { t: "آية الكرسي", txt: "اللَّهُ لَا إِلَٰهَ إِلَّا هُوَ الْحَيُّ الْقَيُّومُ ۚ لَا تَأْخُذُهُ سِنَةٌ وَلَا نَوْمٌ ۚ لَهُ مَا فِي السَّمَاوَاتِ وَمَا فِي الْأَرْضِ ۗ مَنْ ذَا الَّذِي يَشْفَعُ عِنْدَهُ إِلَّا بِإِذْنِهِ ۚ يَعْلَمُ مَا بَيْنَ أَيْدِيهِمْ وَمَا خَلْفَهُمْ ۖ وَلَا يُحِيطُونَ بِشَيْءٍ مِنْ عِلْمِهِ إِلَّا بِمَا شَاءَ ۚ وَسِعَ كُرْسِيُّهُ السَّمَاوَاتِ وَالْأَرْضَ ۖ وَلَا يَئُودُهُ حِفْظُهُمَا ۚ وَهُوَ الْعَلِيُّ الْعَظِيمُ" },
-            { t: "المعوذات (الإخلاص، الفلق، الناس)", txt: "قُلْ هُوَ اللَّهُ أَحَدٌ ... قُلْ أَعُوذُ بِرَبِّ الْفَلَقِ ... قُلْ أَعُوذُ بِرَبِّ النَّاسِ ..." }
+            { t: "سورة الإخلاص", txt: "قُلْ هُوَ اللَّهُ أَحَدٌ ﴿١﴾ اللَّهُ الصَّمَدُ ﴿٢﴾ لَمْ يَلِدْ وَلَمْ يُولَدْ ﴿٣﴾ وَلَمْ يَكُن لَّهُ كُفُوًا أَحَدٌ ﴿٤﴾" },
+            { t: "سورة الفلق", txt: "قُلْ أَعُوذُ بِرَبِّ الْفَلَقِ ﴿١﴾ مِن شَرِّ مَا خَلَقَ ﴿٢﴾ وَمِن شَرِّ غَاسِقٍ إِذَا وَقَبَ ﴿٣﴾ وَمِن شَرِّ النَّفَّاثَاتِ فِي الْعُقَدِ ﴿٤﴾ وَمِن شَرِّ حَاسِدٍ إِذَا حَسَدَ ﴿٥﴾" },
+            { t: "سورة الناس", txt: "قُلْ أَعُوذُ بِرَبِّ النَّاسِ ﴿١﴾ مَلِكِ النَّاسِ ﴿٢﴾ إِلَٰهِ النَّاسِ ﴿٣﴾ مِن شَرِّ الْوَسْوَاسِ الْخَنَّاسِ ﴿٤﴾ الَّذِي يُوَسْوِسُ فِي صُدُورِ النَّاسِ ﴿٥﴾ مِنَ الْجِنَّةِ وَالنَّاسِ ﴿٦﴾" }
         ]
     };
 
@@ -4148,7 +4078,7 @@ function toggleAyahLoop() {
     isAyahLooping = !isAyahLooping;
     const btn = document.getElementById('btn-loop-ayah');
     const icon = document.getElementById('loop-icon');
-    const status = document.getElementById('loop-status');
+    const status = document.getElementById('loop-status-text');
     const audio = document.getElementById('main-audio');
 
     if (isAyahLooping) {
@@ -4361,9 +4291,32 @@ async function convertGregToHijri(dateStr) {
     }
 }
 
+function showHijriCalendarError() {
+    const monthEl = document.getElementById('current-hijri-month');
+    const containerEl = document.getElementById('hijri-calendar-container');
+    const eventsEl = document.getElementById('upcoming-events');
+    if (monthEl) monthEl.innerText = 'تعذر تحميل التقويم الهجري';
+    if (containerEl) {
+        containerEl.innerHTML = `
+            <div style="padding:20px; color:var(--text-sec); line-height:1.9;">
+                <p>لم نتمكن من تحميل مكتبة التقويم الهجري.</p>
+                <p>تحقق من اتصال الإنترنت ثم حاول مرة أخرى.</p>
+                <button type="button" onclick="initHijriCalendar()" style="margin-top:12px; background:var(--primary); color:#000; font-weight:bold; padding:10px 22px; border:0; border-radius:25px; cursor:pointer;">
+                    إعادة المحاولة
+                </button>
+            </div>`;
+    }
+    if (eventsEl) {
+        eventsEl.innerHTML = '<p style="color:var(--text-sec); font-size:0.9rem;">لا يمكن عرض المناسبات القادمة حتى يتم تحميل التقويم الهجري.</p>';
+    }
+}
+
 async function initHijriCalendar() {
-    try { await ensureMomentHijri(); } catch (e) { return; }
-    if (typeof moment === 'undefined' || typeof moment.fn.iMonth === 'undefined') return;
+    try { await ensureMomentHijri(); } catch (e) { showHijriCalendarError(); return; }
+    if (typeof moment === 'undefined' || !moment.fn || typeof moment.fn.iMonth === 'undefined') {
+        showHijriCalendarError();
+        return;
+    }
 
     const now = moment().add(App.hijriAdj, 'days');
     const hijriMonth = now.format('iMMMM iYYYY');
@@ -4585,62 +4538,55 @@ function initQibla() {
     }
 }
 
+function updateQiblaInfo(heading) {
+    const angleEl = document.getElementById('qibla-angle');
+    if (angleEl) angleEl.innerText = Math.round(App.qiblaOffset) + '° من الشمال';
+    const hint = document.getElementById('qibla-hint');
+    if (hint && typeof heading === 'number') {
+        let diff = ((App.qiblaOffset - heading + 540) % 360) - 180;
+        hint.innerText = Math.abs(diff) <= 5 ? '✅ أنت متجه للقبلة الآن' :
+            (diff > 0 ? 'لف يمين ' + Math.round(diff) + '°' : 'لف شمال ' + Math.round(-diff) + '°');
+        hint.style.color = Math.abs(diff) <= 5 ? '#059669' : '';
+    }
+}
+
 function startCompass() {
     const btn = document.getElementById('btn-qibla-start');
     if (btn) btn.style.display = 'none';
-
     let absoluteListenerAdded = false;
-    let currentHeading = 0;
-    const smoothingFactor = 0.15;
-
+    let currentHeading = null;
     const handleOrientation = (e, isAbsolute) => {
         let compass = null;
-
-        if (e.webkitCompassHeading) {
-            compass = e.webkitCompassHeading;
-        } else {
-            if (e.alpha !== null) {
-                compass = 360 - e.alpha;
-            }
-        }
-
-        if (compass !== null) {
-            let delta = compass - currentHeading;
-            if (delta > 180) delta -= 360;
-            if (delta < -180) delta += 360;
-
-            currentHeading += delta * smoothingFactor;
-
-            const container = document.getElementById('compass-container');
-            const pointer = document.getElementById('kaaba-pointer');
-            const display = document.getElementById('heading-display');
-
-            if (container) container.style.transform = `rotate(${-currentHeading}deg)`;
-            if (pointer) pointer.style.transform = `translateX(-50%) rotate(${App.qiblaOffset}deg)`;
-            if (display) display.innerText = Math.round(compass) + "°";
-
-            if (!isAbsolute && !e.webkitCompassHeading && e.absolute === false) {
-                const hint = document.querySelector("#p-qibla p");
-                if (hint) hint.innerHTML = '<span style="color:#FFD700"><i class="fas fa-exclamation-triangle"></i> الدقة منخفضة. حرك الهاتف شكل 8 للمعايرة</span>';
-            }
+        if (typeof e.webkitCompassHeading === 'number') compass = e.webkitCompassHeading;
+        else if (e.alpha !== null && e.alpha !== undefined) compass = 360 - e.alpha;
+        if (compass === null) return;
+        const screenAngle = (screen.orientation && screen.orientation.angle) || window.orientation || 0;
+        compass = (compass + screenAngle + 360) % 360;
+        if (currentHeading === null) currentHeading = compass;
+        let delta = ((compass - currentHeading + 540) % 360) - 180;
+        currentHeading = (currentHeading + delta * 0.2 + 360) % 360;
+        const dial = document.getElementById('compass-dial');
+        const pointer = document.getElementById('kaaba-pointer');
+        const display = document.getElementById('heading-display');
+        const rel = ((App.qiblaOffset - currentHeading) % 360 + 360) % 360;
+        if (dial) dial.style.transform = `rotate(${-currentHeading}deg)`;
+        if (pointer) pointer.style.transform = `translate(-50%,-50%) rotate(${rel}deg) translateY(-96px) rotate(${-rel}deg)`;
+        if (display) display.innerText = Math.round(currentHeading) + '°';
+        updateQiblaInfo(currentHeading);
+        if (!isAbsolute && typeof e.webkitCompassHeading !== 'number' && e.absolute === false) {
+            const hint = document.getElementById('qibla-hint');
+            if (hint && !hint.dataset.warned) { hint.dataset.warned = '1'; hint.innerText = 'الدقة منخفضة، حرك الهاتف شكل 8 للمعايرة'; }
         }
     };
-
     if (window.DeviceOrientationEvent) {
         if ('ondeviceorientationabsolute' in window) {
-            window.addEventListener('deviceorientationabsolute', (e) => {
-                absoluteListenerAdded = true;
-                handleOrientation(e, true);
-            }, true);
+            window.addEventListener('deviceorientationabsolute', (e) => { absoluteListenerAdded = true; handleOrientation(e, true); }, true);
         }
-
         window.addEventListener('deviceorientation', (e) => {
-            if (!absoluteListenerAdded || e.webkitCompassHeading) {
-                handleOrientation(e, false);
-            }
+            if (!absoluteListenerAdded || typeof e.webkitCompassHeading === 'number') handleOrientation(e, false);
         }, true);
     } else {
-        alert("عذراً، جهازك لا يدعم البوصلة");
+        alert('عذراً، جهازك لا يدعم البوصلة');
         if (btn) btn.style.display = 'block';
     }
 }
@@ -4719,6 +4665,38 @@ const quizDB = [
     { q: "ما هي المدينة التي كانت تسمى يثرب؟", o: ["المدينة المنورة", "مكة المكرمة", "الطائف", "جدة"], a: 0 },
     { q: "من أول من ألف في علم أصول الفقه؟", o: ["الإمام الشافعي", "الإمام مالك", "الإمام أبو حنيفة", "الإمام أحمد"], a: 0 },
     { q: "من هو الصحابي الذي أشار بحفر الخندق؟", o: ["سلمان الفارسي", "عمر بن الخطاب", "أبو بكر الصديق", "علي بن أبي طالب"], a: 0 }
+,
+    { q: "ما هي أول سورة نزلت من القرآن؟", o: ["العلق", "المدثر", "الفاتحة", "القلم"], a: 0 },
+    { q: "كم عدد أجزاء القرآن الكريم؟", o: ["20", "25", "30", "40"], a: 2 },
+    { q: "من هو النبي الذي صنع السفينة؟", o: ["هود عليه السلام", "نوح عليه السلام", "صالح عليه السلام", "لوط عليه السلام"], a: 1 },
+    { q: "ما هي السورة التي لا تبدأ بالبسملة؟", o: ["الأنفال", "محمد", "التوبة", "الفتح"], a: 2 },
+    { q: "في أي شهر يصوم المسلمون؟", o: ["رجب", "شعبان", "شوال", "رمضان"], a: 3 },
+    { q: "كم عدد أبواب الجنة؟", o: ["7", "8", "9", "10"], a: 1 },
+    { q: "من هي أول زوجات النبي ﷺ؟", o: ["عائشة رضي الله عنها", "حفصة رضي الله عنها", "خديجة رضي الله عنها", "ميمونة رضي الله عنها"], a: 2 },
+    { q: "ما هي أطول آية في القرآن؟", o: ["آية الكرسي", "آية الدَّين في البقرة", "خواتيم البقرة", "آية المواريث"], a: 1 },
+    { q: "من هو الصحابي الملقب بأمين الأمة؟", o: ["أبو عبيدة بن الجراح", "طلحة بن عبيد الله", "الزبير بن العوام", "سعد بن أبي وقاص"], a: 0 },
+    { q: "كم كان عمر النبي ﷺ عندما نزل عليه الوحي؟", o: ["33 سنة", "40 سنة", "25 سنة", "50 سنة"], a: 1 },
+    { q: "ما هي السورة الملقبة بسنام القرآن؟", o: ["البقرة", "آل عمران", "النساء", "المائدة"], a: 0 },
+    { q: "من هو النبي الذي أُلقي في النار فكانت برداً وسلاماً؟", o: ["إسماعيل عليه السلام", "إسحاق عليه السلام", "يعقوب عليه السلام", "إبراهيم عليه السلام"], a: 3 },
+    { q: "كم عدد صلوات الفريضة في اليوم والليلة؟", o: ["3", "4", "5", "6"], a: 2 },
+    { q: "ما اسم الغار الذي نزل فيه الوحي؟", o: ["غار ثور", "غار حراء", "غار الكهف", "غار أحد"], a: 1 },
+    { q: "من هو أول الخلفاء الراشدين؟", o: ["عمر بن الخطاب", "عثمان بن عفان", "أبو بكر الصديق", "علي بن أبي طالب"], a: 2 },
+    { q: "ما هي أقصر سورة في القرآن؟", o: ["العصر", "النصر", "الإخلاص", "الكوثر"], a: 3 },
+    { q: "كم عدد أسماء الله الحسنى؟", o: ["90", "99", "100", "120"], a: 1 },
+    { q: "من هو النبي الذي كلمه الله تكليماً؟", o: ["عيسى عليه السلام", "موسى عليه السلام", "يحيى عليه السلام", "زكريا عليه السلام"], a: 1 },
+    { q: "ما هي ليلة خير من ألف شهر؟", o: ["ليلة النصف من شعبان", "ليلة القدر", "ليلة عرفة", "ليلة المعراج"], a: 1 },
+    { q: "من هي أم المؤمنين الملقبة بأم المساكين؟", o: ["زينب بنت خزيمة", "سودة بنت زمعة", "جويرية بنت الحارث", "صفية بنت حيي"], a: 0 },
+    { q: "كم سنة مكث النبي ﷺ في مكة بعد البعثة؟", o: ["10 سنوات", "13 سنة", "15 سنة", "23 سنة"], a: 1 },
+    { q: "ما هي السورة التي ذُكرت فيها البسملة مرتين؟", o: ["النمل", "هود", "يوسف", "الكهف"], a: 0 },
+    { q: "من هو الملك الموكل بالوحي؟", o: ["ميكائيل", "إسرافيل", "جبريل", "رضوان"], a: 2 },
+    { q: "كم عدد ركعات صلاة الفجر؟", o: ["ركعتان", "3 ركعات", "4 ركعات", "ركعة واحدة"], a: 0 },
+    { q: "ما هو أول مسجد أُسس على التقوى؟", o: ["المسجد الحرام", "المسجد النبوي", "مسجد قباء", "المسجد الأقصى"], a: 2 },
+    { q: "من هو الصحابي الذي اهتز عرش الرحمن لموته؟", o: ["حمزة بن عبد المطلب", "مصعب بن عمير", "جعفر بن أبي طالب", "سعد بن معاذ"], a: 3 },
+    { q: "ما هي السورة التي تسمى الفاضحة؟", o: ["المنافقون", "التوبة", "الأحزاب", "الحشر"], a: 1 },
+    { q: "كم عدد مرات ذكر اسم محمد ﷺ في القرآن؟", o: ["مرة واحدة", "مرتان", "4 مرات", "7 مرات"], a: 2 },
+    { q: "من هو النبي الذي ابتُلي بالمرض وصبر؟", o: ["أيوب عليه السلام", "يعقوب عليه السلام", "يوسف عليه السلام", "يونس عليه السلام"], a: 0 },
+    { q: "ما هي أعظم آية في كتاب الله؟", o: ["خواتيم الحشر", "آية الكرسي", "أول البقرة", "آخر الكهف"], a: 1 },
+    { q: "في أي عام كانت الهجرة النبوية بالنسبة للبعثة؟", o: ["السنة العاشرة", "السنة الثالثة عشرة", "السنة الخامسة", "السنة العشرون"], a: 1 }
 ];
 
 let quizState = {
@@ -4745,7 +4723,10 @@ function startQuiz() {
     quizState.wrong = 0;
     quizState.skipped = 0;
 
-    quizState.pool = [...quizDB].sort(() => 0.5 - Math.random()).slice(0, actualCount);
+    quizState.pool = [...quizDB].sort(() => 0.5 - Math.random()).slice(0, actualCount).map(item => {
+        const order = item.o.map((_, i) => i).sort(() => 0.5 - Math.random());
+        return { q: item.q, o: order.map(i => item.o[i]), a: order.indexOf(item.a) };
+    });
 
     document.getElementById('quiz-start-screen').style.display = 'none';
     document.getElementById('quiz-results').style.display = 'none';
@@ -5237,8 +5218,8 @@ function showPointsSystem() {
 }
 
 const originalNavTo = window.navTo;
-window.navTo = function (pageId) {
-    if (originalNavTo) originalNavTo(pageId);
+window.navTo = function (pageId, pushHistory = true) {
+    if (originalNavTo) originalNavTo(pageId, pushHistory);
     if (pageId === 'home') {
         updateGamification();
     }
@@ -5636,10 +5617,15 @@ async function requestNotifyPermission() {
     }
     const granted = await Notifier.requestPermission();
     if (granted) {
-        showToast('✅ تم تفعيل الإشعارات!', 3000);
-        await Notifier.scheduleAll();
+        await Notifier.init();
+        const count = await Notifier.scheduleAll();
         localStorage.setItem('notif_scheduled_date', new Date().toDateString());
-        setTimeout(() => Notifier.showNow('🔔 تطبيق النور', 'الإشعارات تعمل الآن بنجاح! ستصلك تنبيهات الصلاة والأذكار يومياً 🌙', { url: '/' }), 3000);
+        if (count > 0) {
+            showToast('✅ تم تفعيل الإشعارات وجدولة ' + count + ' تنبيه لليوم', 3000);
+            setTimeout(() => Notifier.showNow('🔔 تطبيق النور', 'الإشعارات تعمل الآن بنجاح! ستصلك تنبيهات الصلاة والأذكار يومياً 🌙', { url: '/' }), 3000);
+        } else {
+            showToast('تم السماح بالإشعارات، وستتم الجدولة عند وصول مواقيت الصلاة', 4000);
+        }
     } else {
         showToast('❌ تم رفض الإشعارات — يمكن تفعيلها من إعدادات المتصفح', 4000);
     }

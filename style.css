@@ -2655,3 +2655,62 @@ body.reading-mode #p-read {
 .prayer-strip-divider {
     border-top: 1px solid var(--card-border) !important;
 }
+
+/* ===== v8 clean light design: white mushaf + clear bottom nav ===== */
+[data-theme="light"]{
+  --primary:#047857; --bg-body:#F7F5EF; --bg-card:#FFFFFF; --bg-card-hover:#FFFFFF;
+  --card-border:rgba(4,120,87,.14); --card-border-hover:rgba(4,120,87,.3);
+  --text-main:#1F2937; --text-sec:#64748B; --accent:#B45309;
+}
+[data-theme="light"] body, body{background:var(--bg-body);}
+[data-theme="light"] .card{background:#fff; border:1px solid var(--card-border); box-shadow:0 4px 18px rgba(31,41,55,.06); color:var(--text-main);}
+[data-theme="light"] .svc-card{background:#fff; border:1px solid var(--card-border); color:var(--text-main);}
+.nav-bar{background:rgba(255,255,255,.96); border:1px solid rgba(4,120,87,.18); box-shadow:0 10px 30px rgba(31,41,55,.14); bottom:14px; left:12px; right:12px; height:70px; border-radius:20px;}
+.nav-item{color:#64748B; width:auto; flex:1; height:58px; border-radius:14px;}
+.nav-item i{color:#64748B;}
+.nav-item span{opacity:1; font-weight:700;}
+.nav-item:hover span{color:#047857;}
+.nav-item.active{background:#ECFDF5; color:#047857; transform:none; box-shadow:none; border:none; width:auto; height:58px; border-radius:14px;}
+.nav-item.active i{color:#047857 !important; font-size:1.3rem; margin-bottom:2px;}
+.nav-item.active span{display:block; color:#047857;}
+.mini-player{background:rgba(255,255,255,.97); border:1px solid rgba(4,120,87,.18); color:#1F2937;}
+/* Mushaf: one fixed white page design for the whole Quran */
+.mushaf-select-wrap select{background:#fff; border:1px solid rgba(4,120,87,.3); color:#065F46; box-shadow:0 4px 14px rgba(31,41,55,.06);}
+.mushaf-select-wrap select option{background:#fff; color:#1F2937;}
+.mushaf-select-arrow{color:#047857;}
+.mushaf-toolbar{background:#fff; border:1px solid rgba(4,120,87,.2); box-shadow:0 4px 14px rgba(31,41,55,.05);}
+.mushaf-toolbar-btn{color:#475569; border-left:1px solid rgba(4,120,87,.12);}
+.mushaf-toolbar-btn:hover,.mushaf-toolbar-btn.active-btn{background:#ECFDF5; color:#047857;}
+.mushaf-search-wrap input{background:#fff; border:1px solid rgba(4,120,87,.2); color:#1F2937;}
+.mushaf-search-wrap input::placeholder{color:#94A3B8;}
+.mushaf-search-icon{color:#047857;}
+.mushaf-page{background:#FFFDF7; border:1px solid #E7D8AE; box-shadow:0 8px 28px rgba(31,41,55,.10), inset 0 0 0 6px #FFFDF7, inset 0 0 0 7px rgba(180,83,9,.35);}
+.mushaf-top-border,.mushaf-bottom-border{background:linear-gradient(90deg,transparent,#C9A84C,transparent);}
+.mushaf-surah-header::before,.mushaf-surah-header::after{background:linear-gradient(90deg,transparent,rgba(180,83,9,.45));}
+.mushaf-surah-name{color:#065F46; border:1px solid rgba(180,83,9,.5); background:#FFFBEB;}
+.mushaf-meta{color:#92400E;}
+.mushaf-basmala{border-top:1px solid rgba(180,83,9,.2); border-bottom:1px solid rgba(180,83,9,.2);}
+.mushaf-basmala-text{color:#065F46; text-shadow:none;}
+.mushaf-text{color:#111827;}
+.verse-num{border:1.5px solid rgba(180,83,9,.65); background:#FFFBEB; color:#92400E;}
+.ayah-span:hover{background:rgba(4,120,87,.08);}
+.ayah-span.selected-ayah{background:rgba(4,120,87,.14) !important;}
+.mushaf-nav-btn{background:#fff; border:1px solid rgba(4,120,87,.35); color:#065F46;}
+.mushaf-nav-btn:hover{background:#ECFDF5; border-color:#047857;}
+.mushaf-text .tafseer-box{background:#F0FDF4; border-right:3px solid #047857;}
+.mushaf-text .tafseer-ayah{color:#065F46;}
+.mushaf-text .tafseer-text{color:#374151; border-top:1px solid rgba(4,120,87,.15);}
+/* Qibla compass */
+.compass-wrap{width:250px;height:250px;margin:26px auto;position:relative;border-radius:50%;background:#fff;border:3px solid rgba(4,120,87,.35);box-shadow:0 10px 30px rgba(31,41,55,.12);}
+.compass-dial{position:absolute;inset:0;border-radius:50%;transition:transform .12s ease-out;}
+.compass-point{position:absolute;font-family:'Cairo';font-weight:800;color:#64748B;}
+.compass-n{top:10px;left:50%;transform:translateX(-50%);color:#DC2626;}
+.compass-s{bottom:10px;left:50%;transform:translateX(-50%);}
+.compass-e{right:12px;top:50%;transform:translateY(-50%);}
+.compass-w{left:12px;top:50%;transform:translateY(-50%);}
+#kaaba-pointer{position:absolute;top:50%;left:50%;font-size:2.2rem;color:#047857;transform:translate(-50%,-50%) translateY(-96px);transition:transform .12s ease-out;z-index:2;}
+.compass-center{position:absolute;top:50%;left:50%;width:12px;height:12px;border-radius:50%;background:#047857;transform:translate(-50%,-50%);}
+.compass-top-mark{position:absolute;top:-8px;left:50%;transform:translateX(-50%);width:0;height:0;border-left:9px solid transparent;border-right:9px solid transparent;border-top:14px solid #DC2626;}
+.timer-box{background:#ECFDF5;border:1px solid rgba(4,120,87,.2);border-radius:12px;padding:10px 14px;min-width:62px;}
+.timer-val{display:block;font-size:1.4rem;font-weight:800;color:#065F46;}
+.timer-label{font-size:.75rem;color:#64748B;}

@@ -25,7 +25,7 @@
         gtag('js', new Date());
         gtag('config', 'G-L8B0MLFPHF');
     </script>
-    <link rel="stylesheet" href="style.css?v=6">
+    <link rel="stylesheet" href="style.css?v=9">
 </head>
 
 <body>
@@ -302,6 +302,13 @@
             </div>
 
 
+            <div class="card text-center" id="ramadan-card" style="display:none; margin-bottom:20px;">
+                <h3 style="color:var(--primary); margin-bottom:8px;"><i class="fas fa-moon"></i> عدّاد رمضان</h3>
+                <div id="ramadan-status" style="color:var(--text-sec); margin-bottom:10px;"></div>
+                <div id="ramadan-timer-container" style="display:flex; justify-content:center; gap:10px;"></div>
+                <div id="ramadan-message" style="display:none;"></div>
+            </div>
+
             <div class="card" id="daily-content-home" style="display:none; border-right: 4px solid var(--primary); background:var(--bg-card); margin-bottom:30px;">
                 <div class="flex-between" style="align-items:center;">
                     <h3 style="font-size:1rem; margin:0; color:var(--primary); font-weight:bold;"><i
@@ -394,6 +401,20 @@
                     <div>
                         <div class="t">التقويم الهجري</div>
                         <div class="s">التاريخ والمناسبات</div>
+                    </div>
+                </div>
+                <div class="svc-card" onclick="navTo('wallpapers')">
+                    <i class="fas fa-images" style="color:#06B6D4;"></i>
+                    <div>
+                        <div class="t">الخلفيات</div>
+                        <div class="s">خلفيات إسلامية</div>
+                    </div>
+                </div>
+                <div class="svc-card" onclick="showRuqyah()">
+                    <i class="fas fa-shield-heart" style="color:#10B981;"></i>
+                    <div>
+                        <div class="t">الرقية الشرعية</div>
+                        <div class="s">حصّن نفسك وأهلك</div>
                     </div>
                 </div>
             </div>
@@ -747,14 +768,19 @@
             <div class="card text-center">
                 <h3><i class="far fa-compass"></i> القبلة</h3>
                 <p style="color:var(--text-sec); font-size:0.8rem;">اجعل الهاتف أفقياً وحركه بشكل 8</p>
-                <div style="width:250px; height:250px; margin:30px auto; border-radius:50%; border:5px solid #444; position:relative; transition:transform 0.1s ease-out;"
-                    id="compass-container">
-                    <i class="fas fa-kaaba" id="kaaba-pointer"
-                        style="position:absolute; top:10px; left:50%; transform:translateX(-50%); color:var(--primary); font-size:2.5rem; transition:transform 0.5s;"></i>
-                    <div
-                        style="position:absolute; top:50%; left:50%; width:4px; height:50%; background:red; transform:translate(-50%, -100%); z-index:-1;">
+                <div class="compass-wrap" id="compass-container">
+                    <div class="compass-dial" id="compass-dial">
+                        <span class="compass-point compass-n">ش</span>
+                        <span class="compass-point compass-e">ق</span>
+                        <span class="compass-point compass-s">ج</span>
+                        <span class="compass-point compass-w">غ</span>
                     </div>
+                    <i class="fas fa-kaaba" id="kaaba-pointer"></i>
+                    <div class="compass-center"></div>
+                    <div class="compass-top-mark"></div>
                 </div>
+                <div id="qibla-angle" style="font-weight:bold; color:var(--primary);"></div>
+                <div id="qibla-hint" style="color:var(--text-sec); min-height:1.6em;"></div>
                 <h2 id="heading-display">--°</h2>
                 <button onclick="initQibla()" id="btn-qibla-start">تشغيل البوصلة</button>
                 <button class="secondary" onclick="showNearestMosques()" style="margin-top:10px; width:100%;"><i
@@ -898,7 +924,7 @@
                         <span class="badge" id="quiz-progress-text"
                             style="background:rgba(255,255,255,0.1); color:var(--text-sec); font-size:0.85rem; padding:5px 10px;">سؤال
                             ١ من ١٠</span>
-                        <button class="secondary" onclick="nextQuestion(true)"
+                        <button class="secondary" onclick="nextQuizQuestion(true)"
                             style="width:auto; padding:5px 10px; font-size:0.75rem;"><i class="fas fa-forward"></i>
                             تخطي</button>
                     </div>
@@ -1058,26 +1084,14 @@
             <div style="height:100px;"></div>
         </div>
 
+        <div id="p-wallpapers" class="page">
+            <h3 style="text-align:center; margin-bottom:15px; font-family:'Cairo'; color:var(--primary);">الخلفيات
+                الإسلامية</h3>
+            <div id="wallpapers-grid" class="wallpaper-grid"></div>
+        </div>
+
         <div id="p-settings" class="page">
             <h2 style="text-align:center; margin-bottom:20px; color:var(--primary); font-family:'Cairo'">الإعدادات</h2>
-
-            <!-- Promo Section (Special Features) -->
-            <div id="promo-section" class="card glow-box"
-                style="background: linear-gradient(135deg, rgba(30,30,30,0.8) 0%, rgba(0,0,0,0.6) 100%); margin-bottom: 25px; display:none;">
-                <div style="text-align:center;">
-                    <h3 style="color:var(--primary); font-family:'Cairo'; margin-bottom:10px;"><i
-                            class="fas fa-crown"></i>
-                        جديد الإصدار الماسي</h3>
-                    <div style="font-size:0.95rem; color:var(--text-main); margin-bottom:15px; line-height:1.6;">
-                        استمتع الآن بـ <b>قصص الأنبياء الكاملة</b> مع القراءة الصوتية،<br>
-                        وجرب <b>الثيمات الجديدة</b> (الزمردي والياقوت).
-                    </div>
-                    <div
-                        style="background:rgba(255,215,0,0.1); padding:8px; border-radius:8px; display:inline-block; font-size:0.8rem; color:var(--accent);">
-                        <i class="fas fa-info-circle"></i> سيختفي هذا القسم تلقائياً بعد مشاهدتين
-                    </div>
-                </div>
-            </div>
 
             <!-- Tabs Navigation -->
             <div class="settings-tabs">
@@ -1189,6 +1203,17 @@
                         <option value="0">الشافعي والمالكي والحنبلي (الأغلب)</option>
                         <option value="1">الحنفي</option>
                     </select>
+                    <label>تعديل التاريخ الهجري يدوياً</label>
+                    <select id="hijri-adj-select" onchange="changeHijriAdjustment(this.value)">
+                        <option value="-2">إنقاص يومين</option>
+                        <option value="-1">إنقاص يوم</option>
+                        <option value="0">بدون تعديل (الافتراضي)</option>
+                        <option value="1">زيادة يوم</option>
+                        <option value="2">زيادة يومين</option>
+                    </select>
+                    <small style="display:block; color:var(--text-sec); margin:6px 0 10px; line-height:1.7;">
+                        لو التاريخ الهجري عندك مختلف عن بلدك بيوم، ظبطه من هنا وسيتعدل في التقويم ومواقيت الصلاة.
+                    </small>
                     <small style="display:block; color:var(--text-sec); margin:10px 0; line-height:1.7;">
                         تنبيه صريح عن إشعارات الأذان: على الأجهزة التي تدعم الإشعارات المجدولة سيصلك التنبيه والتطبيق مغلق.
                         وعلى باقي الأجهزة التنبيه المضمون يحتاج أن يكون التطبيق مفتوحاً أو مثبّتاً على الشاشة الرئيسية،
@@ -1201,8 +1226,8 @@
                         <option value="https://www.islamcan.com/audio/adhan/azan2.mp3">المدينة المنورة</option>
                         <option value="https://www.islamcan.com/audio/adhan/azan3.mp3">المسجد الأقصى</option>
                         <option value="https://www.islamcan.com/audio/adhan/azan4.mp3">مصر (عبدالباسط)</option>
-                        <option value="https://download.tvquran.com/download/adhan/Al-Qatami.mp3">ناصر القطامي</option>
-                        <option value="https://download.tvquran.com/download/adhan/M-Refat.mp3">محمد رفعت</option>
+                        <option value="https://archive.org/download/Athan_Mawsoa_mp3/076-3.mp3">ناصر القطامي</option>
+                        <option value="https://archive.org/download/Athan_Mawsoa_mp3/026.mp3">محمد رفعت</option>
                     </select>
                     <button class="secondary" onclick="document.getElementById('custom-adhan-upload').click()"
                         style="margin-top:5px; background:rgba(255,255,255,0.1); color:var(--text-main); font-size:0.9rem;">
@@ -1223,7 +1248,7 @@
                             style="margin-bottom:10px; background:var(--bg-card); color:var(--primary); padding:10px; border-radius:10px; border:1px solid var(--primary); font-family:'Cairo';">
                             <optgroup label="القراء المشهورون">
                                 <option value="https://server8.mp3quran.net/afs/">مشاري راشد العفاسي</option>
-                                <option value="https://server6.mp3quran.net/abdul_basit/">عبدالباسط عبدالصمد</option>
+                                <option value="https://cdn.mp3quran.net/audio/abdulbasit-abdulsamad/r3/">عبدالباسط عبدالصمد</option>
                                 <option value="https://server13.mp3quran.net/husr/">محمود خليل الحصري</option>
                                 <option value="https://server11.mp3quran.net/sds/">عبدالرحمن السديس</option>
                                 <option value="https://server7.mp3quran.net/shur/">سعود الشريم</option>
@@ -1584,7 +1609,7 @@
     <audio id="silent-audio" preload="none" loop src="data:audio/mp3;base64,//NExAAAAANIAAAAAExBTUUzLjEwMKqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq"></audio>
     <audio id="radio-player" preload="none"></audio>
 
-    <script src="app.js?v=6" defer></script>
+    <script src="app.js?v=9" defer></script>
 </body>
 
 </html>
