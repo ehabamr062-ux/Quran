@@ -8,13 +8,13 @@
 window.AL_NOOR_FIREBASE_CONFIG = {
     enabled: false,
     firebaseConfig: {
-        apiKey: 'REPLACE_WITH_FIREBASE_API_KEY',
+        apiKey: 'AIzaSyBY-kxN5hZ3aJ8mDJdQ6N-SWY-pXuqfM6Q',
         authDomain: 'al-noor-9f676.firebaseapp.com',
         projectId: 'al-noor-9f676',
         storageBucket: 'al-noor-9f676.firebasestorage.app',
-        messagingSenderId: 'REPLACE_WITH_MESSAGING_SENDER_ID',
-        appId: 'REPLACE_WITH_FIREBASE_APP_ID'
+        messagingSenderId: '550778335896',
+        appId: '1:550778335896:web:68dbf7a64c4c50b31696ed'
     },
-    vapidKey: 'REPLACE_WITH_WEB_PUSH_CERTIFICATE_PUBLIC_KEY',
+    vapidKey: 'BO3tGJF2WDXJOeegIA5F69KDCQURHXNW9AtYb5XgYH53KSvv8EvpCbytkxl84Rjh2SoCdyOrBVS2u2VO05suG-E',
     functionsRegion: 'us-central1'
 };

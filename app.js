@@ -11902,7 +11902,10 @@ function renderFastingCalendar() {
     if (title) title.textContent = `${GROWTH_MONTHS[month]} ${growthNumber(year)}`;
     const summaryEl = document.getElementById('fasting-summary');
     if (summaryEl) {
-        summaryEl.textContent = `في الشهر المعروض: صمت ${growthNumber(summary.fasted)} يوم، ومخطط ${growthNumber(summary.planned)}، وفاتك ${growthNumber(summary.missed)}. أيام القضاء المسجلة عليك: ${growthNumber(data.qadaOwed)}.`;
+        summaryEl.innerHTML = `
+            <div class="fasting-summary-item fasted"><strong>${growthNumber(summary.fasted)}</strong><span>صمته</span></div>
+            <div class="fasting-summary-item planned"><strong>${growthNumber(summary.planned)}</strong><span>مخطط</span></div>
+            <div class="fasting-summary-item missed"><strong>${growthNumber(summary.missed)}</strong><span>فاتني</span></div>`;
     }
     const qada = document.getElementById('fasting-qada-count');
     if (qada) qada.textContent = growthNumber(data.qadaOwed);
@@ -11929,9 +11932,11 @@ function renderFastingCalendar() {
     const nextEl = document.getElementById('fasting-next');
     if (nextEl) {
         const next = nextSuggestedFastingDay(now, data);
-        nextEl.textContent = next
-            ? `أقرب يوم مقترح: ${GROWTH_WEEKDAYS[next.date.getDay()]} ${growthNumber(next.date.getDate())} ${GROWTH_MONTHS[next.date.getMonth()]} (${next.labels.join(' + ')})${next.status === 'planned' ? ' — وانت مخطط له ✓' : ''}. دوس عليه في التقويم لو عايز تخطط له.`
-            : 'مفيش يوم مقترح ظاهر في الفترة الجاية حسب التقويم الحالي.';
+        nextEl.innerHTML = next
+            ? `<small>أقرب يوم صيام مقترح</small>
+               <strong>${GROWTH_WEEKDAYS[next.date.getDay()]} ${growthNumber(next.date.getDate())} ${GROWTH_MONTHS[next.date.getMonth()]}</strong>
+               <span>${escapeHtml(next.labels.join(' + '))}${next.status === 'planned' ? ' — مخطط له ✓' : ''}</span>`
+            : `<small>أقرب يوم صيام مقترح</small><strong>لا يوجد يوم قريب</strong><span>راجع التقويم لاختيار يوم مناسب.</span>`;
     }
 }
 

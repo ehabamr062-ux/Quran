@@ -3890,6 +3890,24 @@ html,body{overflow-x:clip}
 
 /* ===== v57: fasting, weekly azkar, reading challenge, certificates ===== */
 .growth-card{scroll-margin-top:18px}
+.fasting-summary-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:14px 0 12px}
+.fasting-summary-item{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:76px;padding:10px 6px;border:1px solid var(--card-border);border-radius:16px;background:var(--bg-body);text-align:center;box-sizing:border-box}
+.fasting-summary-item strong{font-size:1.65rem;line-height:1.15;color:var(--text-main)}
+.fasting-summary-item span{margin-top:3px;color:var(--text-sec);font-size:.86rem;font-weight:800}
+.fasting-summary-item.fasted{border-color:rgba(4,120,87,.45);background:rgba(4,120,87,.09)}
+.fasting-summary-item.fasted strong{color:#047857}
+.fasting-summary-item.planned{border-color:rgba(3,105,161,.45);background:rgba(3,105,161,.08)}
+.fasting-summary-item.planned strong{color:#0369A1}
+.fasting-summary-item.missed{border-color:rgba(220,38,38,.35);background:rgba(220,38,38,.06)}
+.fasting-summary-item.missed strong{color:#DC2626}
+.fasting-next-card{display:flex;flex-direction:column;align-items:center;gap:3px;margin:0 0 18px;padding:15px 12px;border:1px solid rgba(3,105,161,.35);border-radius:17px;background:linear-gradient(180deg,rgba(3,105,161,.09),rgba(3,105,161,.03));text-align:center;box-sizing:border-box}
+.fasting-next-card small{color:#0369A1;font-size:.82rem;font-weight:900}
+.fasting-next-card strong{color:var(--text-main);font-size:1.18rem;line-height:1.5}
+.fasting-next-card span{color:var(--text-sec);font-size:.88rem;font-weight:700;line-height:1.7}
+.fasting-calendar-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:0 2px 10px}
+.fasting-calendar-head strong{color:var(--text-main);font-size:1.02rem}
+.fasting-calendar-head small{color:var(--text-sec);font-size:.78rem;font-weight:700;text-align:left}
+.fasting-hijri-note{margin:10px 2px 0;color:var(--text-sec);font-size:.76rem;line-height:1.8;text-align:center}
 .growth-toolbar{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:10px;margin:0 0 12px;text-align:center}
 .growth-toolbar button,.growth-actions button,.challenge-presets button{width:auto;margin:0;padding:11px 14px;border-radius:12px;border:1px solid var(--card-border);background:var(--bg-body);color:var(--text-main);font-family:'Cairo',sans-serif;font-weight:800;cursor:pointer;box-sizing:border-box}
 .growth-toolbar strong{color:var(--text-main);font-size:1.05rem}
@@ -3911,7 +3929,7 @@ html,body{overflow-x:clip}
 .fasting-day.avoid{opacity:.72}
 .fasting-day.avoid em{color:#B45309}
 .fasting-day.today{outline:3px solid rgba(4,120,87,.35);outline-offset:1px}
-.growth-legend{display:flex;flex-wrap:wrap;gap:12px;margin-top:12px;color:var(--text-sec);font-size:.82rem;font-weight:700}
+.growth-legend{display:flex;flex-wrap:wrap;justify-content:center;gap:9px 14px;margin-top:13px;padding:11px 8px;border:1px solid var(--card-border);border-radius:14px;background:var(--bg-body);color:var(--text-sec);font-size:.82rem;font-weight:700}
 .growth-legend span{display:inline-flex;align-items:center;gap:5px}
 .legend-dot{width:12px;height:12px;border-radius:4px;border:1px solid var(--card-border);display:inline-block}
 .legend-dot.planned{background:rgba(3,105,161,.35)}

@@ -4,3 +4,8 @@ dist/
 .env.*
 *.pem
 *.key
+
+# Al-Noor push secrets: never commit
+cloudflare-push/.vapid-private.json
+cloudflare-push/.dev.vars
+cloudflare-push/.wrangler/

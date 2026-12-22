@@ -1,6 +1,6 @@
 // Bump this version (and the ?v= numbers in index.html) with every release,
 // otherwise users keep getting the old cached copy.
-const CACHE_NAME = 'al-noor-cache-v67';
+const CACHE_NAME = 'al-noor-cache-v69';
 // Downloaded surah audio survives app updates in its own cache; it is
 // only ever filled by the user's explicit download button.
 const AUDIO_CACHE = 'al-noor-audio-v1';
@@ -30,8 +30,8 @@ const ASSETS = [
     './',
     './index.html',
     './style.css',
-    './firebase-config.js',
-    './firebase-push.js',
+    './push-config.js',
+    './push-client.js',
     './app.js',
     './manifest.json',
     './icon.svg',
@@ -178,8 +178,8 @@ self.addEventListener('fetch', event => {
         url.pathname.endsWith('/') ||
         url.pathname.endsWith('/index.html') ||
         url.pathname.endsWith('/app.js') ||
-        url.pathname.endsWith('/firebase-config.js') ||
-        url.pathname.endsWith('/firebase-push.js') ||
+        url.pathname.endsWith('/push-config.js') ||
+        url.pathname.endsWith('/push-client.js') ||
         url.pathname.endsWith('/style.css')
     ) {
         event.respondWith(
@@ -376,26 +376,29 @@ self.addEventListener('periodicsync', event => {
 // scheduled notifications (showTrigger) and periodic sync above.
 setInterval(checkDueAlarms, 10000);
 
-// Firebase Cloud Messaging push: this same registration is passed to
-// getToken(), so FCM wakes this worker while the PWA is closed. A web
-// service worker cannot play the full adhan by itself; it shows a loud,
-// persistent prayer notification and tapping it opens the app with
+// Server Web Push (Cloudflare Worker): the push service wakes this
+// worker while the PWA is closed. A web service worker cannot play the
+// full adhan by itself; it shows a loud, persistent prayer notification
+// (system sound + vibration) and tapping it opens the app with
 // autoplay_adhan=true so the saved adhan voice starts there.
 self.addEventListener('push', event => {
     let payload = {};
     try { payload = event.data ? event.data.json() : {}; } catch (e) { payload = {}; }
-    const data = (payload && payload.data) || {};
+    // Our Worker sends a flat payload; accept a nested data/notification
+    // shape too so older senders keep working.
+    const data = { ...(payload || {}), ...((payload && payload.data) || {}) };
     const notification = (payload && payload.notification) || {};
     const kind = ['prayer', 'pre', 'test'].includes(data.kind) ? data.kind : 'prayer';
     const prayerKey = ['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'].includes(data.prayerKey)
         ? data.prayerKey : '';
     const title = String(data.title || notification.title || 'تطبيق النور').slice(0, 120);
     const body = String(data.body || notification.body || 'حان وقت الصلاة — حيّ على الصلاة').slice(0, 300);
-    const alarmId = String(data.alarmId || ('firebase_' + kind + '_' + prayerKey)).slice(0, 100);
+    const alarmId = String(data.alarmId || ('push_' + kind + '_' + prayerKey)).slice(0, 100);
     const rawUrl = kind === 'prayer'
         ? './?autoplay_adhan=true' + (prayerKey ? '&prayer=' + encodeURIComponent(prayerKey) : '') + '#home'
         : (data.url || './#home');
     const url = safeNotificationUrl(rawUrl);
+    const soundOff = data.soundEnabled === false || data.soundEnabled === 'false';
     event.waitUntil(self.registration.showNotification(title, {
         body,
         icon: 'icon.png',
@@ -403,9 +406,32 @@ self.addEventListener('push', event => {
         tag: alarmId,
         renotify: true,
         requireInteraction: kind === 'prayer',
-        vibrate: data.soundEnabled === 'false' ? undefined : [400, 200, 400, 200, 800],
+        silent: soundOff,
+        vibrate: soundOff ? undefined : [400, 200, 400, 200, 800],
         data: { url, prayerKey, kind }
     }));
+});
+
+// If the browser rotates the push subscription, resubscribe with the
+// same key and tell any open page to re-register with the Worker. With
+// no page open, the next app open re-registers (push-client init sync).
+self.addEventListener('pushsubscriptionchange', event => {
+    const key = event.oldSubscription && event.oldSubscription.options
+        && event.oldSubscription.options.applicationServerKey;
+    event.waitUntil((async () => {
+        try {
+            if (key) {
+                await self.registration.pushManager.subscribe({
+                    userVisibleOnly: true,
+                    applicationServerKey: key
+                });
+            }
+        } catch (e) { }
+        const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+        for (const client of clients) {
+            client.postMessage({ type: 'PUSH_SUBSCRIPTION_CHANGED' });
+        }
+    })());
 });
 
 // Notification Click Handler to open app

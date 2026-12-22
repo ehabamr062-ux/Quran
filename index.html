@@ -6,7 +6,7 @@
     <!-- Defence in depth: only the app's own code plus the pinned CDNs may
          run, and data may only go to the known Quran/prayer/map services.
          'unsafe-inline' is still required by the app's inline handlers. -->
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self' file:; script-src 'self' file: 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://www.gstatic.com; style-src 'self' file: 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src 'self' file: data: https://fonts.gstatic.com https://cdnjs.cloudflare.com; img-src 'self' file: data: blob: https:; media-src 'self' file: data: blob: https:; connect-src 'self' file: https://api.aladhan.com https://api.alquran.cloud https://nominatim.openstreetmap.org https://mihrab-api.elghamri.se https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://www.gstatic.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://firebaseinstallations.googleapis.com https://fcmregistrations.googleapis.com https://firebase.googleapis.com https://*.cloudfunctions.net https://*.run.app https://*.mp3quran.net https://cdn.mp3quran.net https://www.islamcan.com https://archive.org https://*.qurango.net https://abacus.jasoncameron.dev; worker-src 'self' file: blob:; child-src blob:; manifest-src 'self' file:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self' file:; script-src 'self' file: 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://www.gstatic.com; style-src 'self' file: 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src 'self' file: data: https://fonts.gstatic.com https://cdnjs.cloudflare.com; img-src 'self' file: data: blob: https:; media-src 'self' file: data: blob: https:; connect-src 'self' file: https://api.aladhan.com https://api.alquran.cloud https://nominatim.openstreetmap.org https://mihrab-api.elghamri.se https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://www.gstatic.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://firebaseinstallations.googleapis.com https://fcmregistrations.googleapis.com https://firebase.googleapis.com https://*.cloudfunctions.net https://*.run.app https://*.mp3quran.net https://cdn.mp3quran.net https://www.islamcan.com https://archive.org https://*.qurango.net https://abacus.jasoncameron.dev https://*.workers.dev; worker-src 'self' file: blob:; child-src blob:; manifest-src 'self' file:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'">
     <meta name="referrer" content="no-referrer">
     <script>
         // First visit: white daytime theme. A saved choice is applied before
@@ -59,7 +59,7 @@
             window.__deferredInstallPrompt = event;
         });
     </script>
-    <link rel="stylesheet" href="style.css?v=67">
+    <link rel="stylesheet" href="style.css?v=69">
 </head>
 
 <body>
@@ -1523,8 +1523,13 @@
         <div id="p-growth" class="page">
             <div class="feat-card growth-card" id="growth-fasting">
                 <h2 class="feat-title">🌙 تقويم الصيام</h2>
-                <p class="feat-hint">خطط لأيام الصيام وعلّم على اللي صمته. دوس على اليوم عشان تغيّر حالته: مخطط ← صمته ← فاتني ← إلغاء. الأيام المقترحة للتنبيه والتشجيع، وبداية الشهور الهجرية الرسمية حسب رؤية الهلال في بلدك.</p>
-                <div id="fasting-summary" class="feat-summary"></div>
+                <p class="feat-hint">دوس على اليوم عشان تغيّر حالته: مخطط ← صمته ← فاتني.</p>
+                <div id="fasting-summary" class="fasting-summary-grid" aria-live="polite"></div>
+                <div id="fasting-next" class="fasting-next-card"></div>
+                <div class="fasting-calendar-head">
+                    <strong>تقويم الشهر</strong>
+                    <small>الأيام الزرقاء مقترحة للصيام</small>
+                </div>
                 <div class="growth-toolbar">
                     <button type="button" onclick="moveFastingMonth(-1)">الشهر اللي فات</button>
                     <strong id="fasting-month-title">—</strong>
@@ -1532,13 +1537,13 @@
                 </div>
                 <div class="fasting-weekdays" aria-hidden="true"><span>الأحد</span><span>الاثنين</span><span>الثلاثاء</span><span>الأربعاء</span><span>الخميس</span><span>الجمعة</span><span>السبت</span></div>
                 <div id="fasting-calendar" class="fasting-calendar"></div>
-                <div class="growth-legend">
+                <div class="growth-legend" aria-label="شرح ألوان تقويم الصيام">
                     <span><i class="legend-dot planned"></i>مخطط</span>
                     <span><i class="legend-dot fasted"></i>صمته</span>
                     <span><i class="legend-dot missed"></i>فاتني</span>
                     <span><i class="legend-dot suggested"></i>يوم مقترح</span>
                 </div>
-                <div id="fasting-next" class="growth-note"></div>
+                <p class="fasting-hijri-note">بداية الشهور الهجرية الرسمية حسب رؤية الهلال في بلدك.</p>
                 <div class="growth-qada">
                     <div><strong>أيام قضاء عليّ</strong><small>سجّل عدد الأيام اللي عليك قضاءها، وقلّله لما تصوم يوم قضاء.</small></div>
                     <div class="growth-counter">
@@ -1708,16 +1713,16 @@
 
                     <div class="settings-row settings-switch-row">
                         <div>
-                            <div class="settings-row-title">أذان فايربيس والتطبيق مقفول</div>
-                            <small style="color:var(--text-sec)">إشعار الصلاة يوصلك من فايربيس حتى لو التطبيق مقفول، والدوس عليه يفتح التطبيق ويشغّل صوت الأذان المحفوظ</small>
+                            <div class="settings-row-title">إشعار الصلاة والتطبيق مقفول</div>
+                            <small style="color:var(--text-sec)">إشعار الصلاة يوصلك حتى لو التطبيق مقفول، والدوس عليه يفتح التطبيق ويشغّل صوت الأذان المحفوظ</small>
                         </div>
                         <input type="checkbox" id="firebase-push-toggle" onchange="toggleFirebasePrayerPush()"
-                            style="width:auto; transform:scale(1.5);" aria-label="أذان فايربيس والتطبيق مقفول">
+                            style="width:auto; transform:scale(1.5);" aria-label="إشعار الصلاة والتطبيق مقفول">
                     </div>
                     <p class="settings-audio-status" id="firebase-push-status" role="status"></p>
                     <div class="settings-audio-actions settings-audio-actions-single">
                         <button type="button" class="secondary settings-audio-btn" id="btn-test-firebase-push" onclick="testFirebasePrayerPush()">
-                            <i class="fas fa-paper-plane"></i> تجربة إشعار فايربيس
+                            <i class="fas fa-paper-plane"></i> تجربة إشعار الصلاة
                         </button>
                     </div>
 
@@ -1806,7 +1811,7 @@
                         لو التاريخ الهجري عندك مختلف عن بلدك بيوم، ظبطه من هنا وسيتعدل في التقويم ومواقيت الصلاة.
                     </small>
                     <small style="display:block; color:var(--text-sec); margin:10px 0; line-height:1.7;">
-                        تنبيه صريح عن إشعارات الأذان: لو فعّلت «أذان فايربيس والتطبيق مقفول» بعد إعداد مشروع فايربيس،
+                        تنبيه صريح عن إشعارات الأذان: لو فعّلت «إشعار الصلاة والتطبيق مقفول» بعد إعداد مشروع فايربيس،
                         إشعار الصلاة يوصل من السيرفر حتى لو التطبيق مقفول، والدوس عليه يفتح التطبيق ويشغّل صوت الأذان.
                         من غير فايربيس، التنبيه المحلي المضمون يحتاج التطبيق مفتوحاً أو مثبّتاً، لأن بعض الهواتف توقفه في الخلفية توفيراً للبطارية.
                     </small>
@@ -2265,9 +2270,9 @@
     <audio id="adhan-audio" preload="none"></audio>
     <audio id="silent-audio" preload="none" loop src="data:audio/mp3;base64,//NExAAAAANIAAAAAExBTUUzLjEwMKqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq"></audio>
 
-    <script src="firebase-config.js?v=67" defer></script>
-    <script src="firebase-push.js?v=67" defer></script>
-    <script src="app.js?v=67" defer></script>
+    <script src="push-config.js?v=69" defer></script>
+    <script src="push-client.js?v=69" defer></script>
+    <script src="app.js?v=69" defer></script>
 </body>
 
 </html>
