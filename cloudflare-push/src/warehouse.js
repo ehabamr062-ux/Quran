@@ -558,7 +558,7 @@ async function processDailySummary(env, deps, serial, nowMs, summary) {
 // Runs inside the same every-minute cron as Al-Noor, after it. Any
 // failure here is contained per serial and never breaks adhan.
 export async function runWarehouseScheduled(env, nowMs, depsInput) {
-    const deps = { fetchImpl: (depsInput && depsInput.fetchImpl) || fetch };
+    const deps = { fetchImpl: (depsInput && depsInput.fetchImpl) || ((input, init) => fetch(input, init)) };
     const summary = {
         configured: warehouseConfigured(env),
         serials: 0,
@@ -590,12 +590,14 @@ export async function runWarehouseScheduled(env, nowMs, depsInput) {
                             env, deps, serial, notification, devices, approvedIds, nowMs, summary
                         );
                     } catch (e) {
+                        console.error('warehouse-notification-failed', serial, notification.id, String(e && e.stack || e));
                         summary.errors++;
                     }
                 }
             }
             await processDailySummary(env, deps, serial, nowMs, summary);
         } catch (e) {
+            console.error('warehouse-serial-failed', serial, String(e && e.stack || e));
             summary.errors++;
         }
     }

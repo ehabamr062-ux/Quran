@@ -124,7 +124,7 @@ export async function vapidAuthorization(endpoint, privateJwk, publicKey, subjec
 // 404/410 mean the subscription is gone and should be deleted.
 export async function sendWebPush(subscription, payload, vapid, options, fetchImpl) {
     const opts = options || {};
-    const doFetch = fetchImpl || fetch;
+    const doFetch = fetchImpl || ((input, init) => fetch(input, init));
     const body = await encryptPushPayload(subscription, JSON.stringify(payload));
     const authorization = await vapidAuthorization(
         subscription.endpoint, vapid.privateJwk, vapid.publicKey, vapid.subject, opts.nowMs

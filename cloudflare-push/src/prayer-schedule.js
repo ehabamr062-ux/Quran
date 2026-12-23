@@ -288,7 +288,7 @@ function buildAlarms(days, settings, nowMs, sentAlarmIds) {
 
 async function generateSchedule(settingsInput, nowMs, sentAlarmIds, fetchImpl) {
     const settings = validateSettings(settingsInput);
-    const doFetch = fetchImpl || fetch;
+    const doFetch = fetchImpl || ((input, init) => fetch(input, init));
     const today = datePartsInTimezone(nowMs, settings.timezone);
     const dayParts = [0, 1, 2, 3].map(offset => addDays(today, offset));
     const results = await Promise.allSettled(

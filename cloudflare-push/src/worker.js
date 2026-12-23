@@ -169,7 +169,7 @@ async function handleTest(request, env, deps, origin) {
 
 export async function handleFetch(request, env, depsInput) {
     const deps = {
-        fetchImpl: (depsInput && depsInput.fetchImpl) || fetch,
+        fetchImpl: (depsInput && depsInput.fetchImpl) || ((input, init) => fetch(input, init)),
         nowMs: (depsInput && depsInput.nowMs) || (() => Date.now())
     };
     const url = new URL(request.url);
@@ -291,7 +291,7 @@ async function processDevice(env, deviceId, nowMs, deps, summary) {
 }
 
 export async function runScheduled(env, nowMs, depsInput) {
-    const deps = { fetchImpl: (depsInput && depsInput.fetchImpl) || fetch };
+    const deps = { fetchImpl: (depsInput && depsInput.fetchImpl) || ((input, init) => fetch(input, init)) };
     const summary = { devices: 0, sent: 0, expired: 0, refreshed: 0, removed: 0, errors: 0 };
     const ids = await loadIndex(env.PUSH_KV);
     summary.devices = ids.length;
@@ -319,6 +319,13 @@ export default {
         return handleFetch(request, env);
     },
     async scheduled(event, env, ctx) {
-        ctx.waitUntil(runScheduled(env, Date.now()));
+        ctx.waitUntil((async () => {
+            try {
+                const summary = await runScheduled(env, Date.now());
+                console.log('scheduled', JSON.stringify(summary));
+            } catch (e) {
+                console.error('scheduled-failed', String(e && e.stack || e));
+            }
+        })());
     }
 };
