@@ -1,0 +1,35 @@
+# Al-Noor prayer push + Bayan warehouse push Worker.
+# Free plan is enough (cron + KV). Before deploy: create the KV
+# namespace and paste its id below, set the VAPID_PRIVATE_JWK secret,
+# and fill the warehouse vars. See ../CLOUDFLARE_PUSH_SETUP.md.
+name = "al-noor-prayer-push"
+main = "src/worker.js"
+compatibility_date = "2026-12-21"
+workers_dev = true
+
+[triggers]
+crons = ["* * * * *"]
+
+[[kv_namespaces]]
+binding = "PUSH_KV"
+id = "d8f70d21b17b45848042355d3b408b40"
+
+[vars]
+VAPID_PUBLIC_KEY = "BInKDJC1FTrYtOPDLMHkK9dVrOGht9u3X0bwqHcMHjBEoPYpgh0SMOG-JShBvETggUrIR5zx8mlarCpsDUOUPd8"
+VAPID_SUBJECT = "https://ehabamr062-ux.github.io/Quran/"
+# VAPID_PRIVATE_JWK is a secret, never a var:
+#   wrangler secret put VAPID_PRIVATE_JWK
+# The same VAPID pair serves Al-Noor and warehouse subscriptions.
+
+# --- Bayan warehouse push (src/warehouse.js) ---
+# Firestore project that holds users/{serial}/warehouse_*.
+FIREBASE_PROJECT_ID = "ehab-accounting"
+# Public Firebase web API key (the same one the web app ships; not a
+# secret, but kept out of the code). Fill it here locally or in the
+# Cloudflare dashboard before deploy. Empty = warehouse polling off,
+# Al-Noor unaffected.
+FIREBASE_API_KEY = "AIzaSyAajiGNjaZLq60BWMXuimDsAV_cpG4_LTs"
+# Comma-separated warehouse serials to poll, e.g. "SERIAL1,SERIAL2".
+# Empty = warehouse polling off. When set, /warehouse/register only
+# accepts these serials.
+WAREHOUSE_SERIALS = "123"

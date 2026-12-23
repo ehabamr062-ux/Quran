@@ -1,0 +1,14 @@
+{
+  "description": "Free Cloudflare Worker sending Al-Noor prayer and Bayan warehouse Web Push notifications every minute",
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  },
+  "name": "al-noor-prayer-push-worker",
+  "private": true,
+  "scripts": {
+    "deploy": "wrangler deploy",
+    "dev": "wrangler dev",
+    "test": "node test/run-tests.mjs && node test/warehouse-tests.mjs"
+  },
+  "type": "module"
+}

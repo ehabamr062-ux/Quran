@@ -8,7 +8,7 @@
 // vapidPublicKey is public by design (the browser subscribes with it);
 // the matching private key lives only as a Worker secret, never here.
 window.AL_NOOR_PUSH_CONFIG = {
-    enabled: false,
-    workerUrl: 'REPLACE_WITH_WORKER_URL',
+    enabled: true,
+    workerUrl: 'https://al-noor-prayer-push.ehabamr062.workers.dev',
     vapidPublicKey: 'BInKDJC1FTrYtOPDLMHkK9dVrOGht9u3X0bwqHcMHjBEoPYpgh0SMOG-JShBvETggUrIR5zx8mlarCpsDUOUPd8'
 };
